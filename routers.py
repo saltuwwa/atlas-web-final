@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from argon2.exceptions import VerifyMismatchError
 from sqlalchemy import select
@@ -31,11 +32,20 @@ def planner(user=ME,db=DB):
     result=[]
     for o in db.scalars(select(Opportunity).order_by(Opportunity.deadline,Opportunity.id)):
         app=db.scalar(select(Application).filter_by(student=user.id,opportunity=o.id))
+        if o.discovery and o.discovery.get("archived") and not app:
+            continue
         done=set(db.scalars(select(Completed.item).filter_by(application=app.id))) if app else set()
         docs=items(db,o.id)
+        source=(o.discovery or {}).get("source", {})
+        status=source.get("availability") or "unknown"
+        if o.deadline < datetime.now(timezone.utc).date():
+            status="expired"
         result.append(dict(id=o.id,title=o.title,description=o.description,deadline=o.deadline,
+            imported=bool(o.import_key),changes=(o.discovery or {}).get("changes", []),
             editable=o.owner==user.id,application=app.id if app else None,
-            ready=bool(app) and readiness(docs,done),
+            source_url=source.get("source_url"),review_status=source.get("review_status"),
+            opportunity_status=status,
+            ready=bool(app) and (not o.import_key or any(d.mandatory for d in docs)) and readiness(docs,done),
             documents=[dict(id=d.id,label=d.label,required=d.mandatory,done=d.id in done) for d in docs]))
     return dict(username=user.username,role=user.role,listings=result)
 
@@ -57,13 +67,18 @@ def edit(oid:int,data:Listing,user=ME,db=DB):
 
 @router.delete("/opportunities/{oid}")
 def remove(oid:int,user=ME,db=DB):
-    db.delete(owned(db,user,oid))
+    row=owned(db,user,oid)
+    if row.import_key:
+        row.discovery={**row.discovery,"archived":True}
+    else:
+        db.delete(row)
     commit(db)
 
 @router.post("/opportunities/{oid}/save",status_code=201)
 def save(oid:int,user=ME,db=DB):
     check(user,"student")
-    if not db.get(Opportunity,oid):
+    row=db.get(Opportunity,oid)
+    if not row or (row.discovery or {}).get("archived"):
         raise HTTPException(404,"Opportunity unavailable")
     app=Application(student=user.id,opportunity=oid)
     db.add(app)
