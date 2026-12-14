@@ -2,6 +2,40 @@
 
 CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
 
+## Scholarship discovery
+
+The independent Python 3.12 collector reads two public university catalogues. It checks robots.txt, follows detail links, validates each opportunity with Pydantic and exports JSON. PostgreSQL writes require an explicit flag. See the [Russian setup, source audit and defence guide](scraper/README.md) and [validated university sample](scraper/opportunities.json).
+
+### Scraper architecture
+
+The collector runs independently of FastAPI. Each university has its own parser in [sources](scraper/sources). Both parsers use the same two stages and return the same validated records.
+
+```mermaid
+flowchart TD
+    Start["Cron or manual CLI"] --> Run["run.py · lock and select sources"]
+    Run --> Fetch["fetcher.py · robots.txt, HTTPX, retries, BeautifulSoup"]
+    Fetch --> List["1. listing() · titles, source IDs and detail URLs"]
+    List -->|Next page, up to 3 pages| Fetch
+    List -->|Each detail URL| Page["fetcher.py · fetch detail HTML"]
+    Page --> Detail["2. detail() · Sydney or Auckland parser"]
+    Detail --> Docs["documents.py · requirements and original text"]
+    Detail --> Normalize["normalizer.py · URLs, dates and text"]
+    Docs --> Validate["schemas.py · Pydantic Award"]
+    Normalize --> Validate
+    Validate --> Match["repository.py · match source, title and cycle"]
+    Match --> Export["JSON export"]
+    Match -->|--database| Merge["Compare with previous source snapshot"]
+    Merge -->|Confirmed deadline| DB[("PostgreSQL · opportunities and JSONB history")]
+    DB --> API["FastAPI · student planner"]
+    Validate -.-> Matcher["matcher.py · optional profile evaluation"]
+```
+
+**Example.** The [Auckland parser](scraper/sources/auckland.py) discovers a scholarship link in the catalogue, then reads `data-scholarship-closing-date` on the detail page. The [Sydney parser](scraper/sources/sydney.py) checks the detail title against the listing and reads a highlights table or labelled text blocks. A mismatched page is rejected and logged.
+
+**What happens on the next run?** [The repository](scraper/repository.py) compares each import with its last successful snapshot. It records confirmed changes with old and new values, preserves coordinator corrections and creates checklist items only on the first import. A missing date cannot erase a known deadline. New opportunities without a single confirmed date remain available in JSON for review.
+
+From the repository root after installing requirements, run `python -m scraper.run --dry-run --limit 10`. Run `alembic upgrade head` before using the updated API or database importer. Existing PostgreSQL data stays in place. The optional SQLite preview needs a fresh database if its schema predates migration 002.
+
 ## Start
 
 Install Docker Desktop with Compose v2 and start Docker. From this directory run `sh setup.sh` in a terminal with OpenSSL. The first build needs internet access. Save the random coordinator password printed on first setup. Three fictional scholarships use dates relative to setup. Visit http://localhost:8000 and sign in as coordinator or register a student. API documentation is at /docs.
