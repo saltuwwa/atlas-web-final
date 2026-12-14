@@ -24,3 +24,11 @@ class Listing(Input, str_strip_whitespace=True):
 
 class Change(Input):
     done: bool
+
+from typing import Literal
+
+class BoardMove(Input):
+    target: Literal["todo", "started", "ready"]
+    checked: set[int]
+    required: set[int]
+    reopen: int | None = None

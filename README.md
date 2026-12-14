@@ -1,6 +1,18 @@
-# web-final · Folio Scholarship Deadline Planner
+# web-final · atlas. Scholarship Deadline Planner
 
 CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
+
+## Local preview with imported scholarships
+
+With Python 3.12+ run these commands from the project directory. Skip the first command if .folio already contains a virtual environment.
+
+```sh
+python3 -m venv .folio
+.folio/bin/python -m pip install -r requirements.txt
+.folio/bin/python preview.py
+```
+
+Open http://127.0.0.1:8000. The SQLite preview adds discovery columns to older preview databases and loads scraper/opportunities.json once when no imported records exist. Only records with reliable deadlines enter the planner. To refresh from a newer export, stop the preview and run `.folio/bin/python preview.py --import-file .folio/opportunities.json`. Campus images are illustrations. The Upcoming deadlines filter includes unconfirmed and closed listings with future dates. Use the university link to verify current availability.
 
 ## Scholarship discovery
 

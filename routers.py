@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from argon2.exceptions import VerifyMismatchError
 from sqlalchemy import select
 from models import User, Opportunity, Application, Completed, Item, database
-from schemas import Credentials, Listing, Change
+from schemas import BoardMove, Credentials, Listing, Change
 from services import current, hasher, token, check, commit, update, items
 
 router=APIRouter(prefix="/api")
@@ -42,9 +42,14 @@ def planner(user=ME,db=DB):
             status="expired"
         result.append(dict(id=o.id,title=o.title,description=o.description,deadline=o.deadline,
             imported=bool(o.import_key),changes=(o.discovery or {}).get("changes", []),
-            editable=o.owner==user.id,application=app.id if app else None,
+            started=bool(app and app.started),editable=o.owner==user.id,application=app.id if app else None,
             source_url=source.get("source_url"),review_status=source.get("review_status"),
             opportunity_status=status,
+            university=source.get("university") or source.get("organization"),
+            country=source.get("country"),
+            funding=(source.get("evidence") or {}).get("funding") or source.get("funding_type"),
+            last_checked_at=source.get("last_checked_at"),
+            archived=bool((o.discovery or {}).get("archived")),
             ready=bool(app) and (not o.import_key or any(d.mandatory for d in docs)) and readiness(docs,done),
             documents=[dict(id=d.id,label=d.label,required=d.mandatory,done=d.id in done) for d in docs]))
     return dict(username=user.username,role=user.role,listings=result)
@@ -96,6 +101,30 @@ def personal(db,user,aid):
 def discard(aid:int,user=ME,db=DB):
     db.delete(personal(db,user,aid))
     commit(db)
+
+@router.put("/applications/{aid}/stage")
+def move(aid:int,data:BoardMove,user=ME,db=DB):
+    app=personal(db,user,aid)
+    documents=items(db,app.opportunity)
+    required={d.id for d in documents if d.mandatory}
+    rows={r.item:r for r in db.scalars(select(Completed).filter_by(application=aid))}
+    if required!=data.required or set(rows)!=data.checked:
+        raise HTTPException(409,"Checklist changed. Refresh before moving.")
+    if data.target=="ready":
+        if not required:
+            raise HTTPException(409,"Required documents are unconfirmed")
+        for iid in required-set(rows):
+            db.add(Completed(application=aid,item=iid))
+    elif data.target=="todo":
+        for row in rows.values():
+            db.delete(row)
+    elif required and required.issubset(rows):
+        if data.reopen not in required:
+            raise HTTPException(409,"Choose a required document to reopen")
+        db.delete(rows[data.reopen])
+    app.started=data.target=="started"
+    commit(db)
+
 
 @router.put("/applications/{aid}/{iid}")
 def toggle(aid:int,iid:int,data:Change,user=ME,db=DB):

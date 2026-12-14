@@ -93,3 +93,24 @@ def test_readiness(listing):
         assert view(h,path)["ready"] is expected
     assert client.put(path,headers=owner,json=dict(body,required=body["required"]+["CV"])).status_code==200
     assert not view(h,path)["ready"]
+
+def test_move_card(listing):
+    _,path=listing
+    h,_=account()
+    other,_=account()
+    aid=client.post(path+"/save",headers=h).json()
+    required=[d["id"] for d in view(h,path)["documents"] if d["required"]]
+    def move(target,checked,headers=h,reopen=None):
+        return client.put(f"/api/applications/{aid}/stage",headers=headers,
+            json=dict(target=target,checked=checked,required=required,reopen=reopen)).status_code
+    assert move("started",[],other)==404
+    assert move("started",[])==200
+    assert view(h,path)["started"] and not view(h,path)["ready"]
+    assert move("ready",[])==200
+    assert view(h,path)["ready"]
+    assert move("todo",[])==409
+    assert move("started",required,reopen=required[0])==200
+    assert not view(h,path)["ready"]
+    assert move("todo",required[1:])==200
+    row=view(h,path)
+    assert not row["started"] and not any(d["done"] for d in row["documents"])
