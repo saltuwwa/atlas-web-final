@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run setup.sh}
+      POSTGRES_DB: folio
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d folio -h localhost"]
+      interval: 3s
+      retries: 30
+      timeout: 3s
+  web:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Run setup.sh}
+      DATABASE_URL: postgresql+psycopg://postgres:${DB_PASSWORD}@db/folio
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:${DB_PASSWORD}@db/folio_test
+volumes:
+  data:

@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlalchemy>=2,<3
+psycopg[binary]
+alembic
+PyJWT
+argon2-cffi
+python-dotenv
+pytest
+httpx
+pydantic>=2,<3

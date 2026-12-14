@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio · Scholarship planner</title>
+<link rel="stylesheet" href="/style.css">
+<header><strong>◩ Folio</strong><span id="account"></span></header>
+<main>
+<section id="intro"><small>SCHOLARSHIP PLANNER</small><h1>Keep every deadline in sight.</h1>
+<p>Save scholarships, track documents and see what’s ready.</p>
+<form id="auth">
+<label>Username<input name="username" required pattern="[A-Za-z0-9_.\-]{3,40}" title="3–40 letters, numbers, dots, underscores or hyphens"></label>
+<label>Password<input name="password" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters"></label>
+<button value="login">Sign in</button> <button value="register" class="light">Register as student</button>
+</form></section>
+<section hidden id="board"><small>DEADLINE PLANNER</small><h1 id="heading"></h1><nav></nav>
+<form hidden id="editor">
+<label>Scholarship name<input name="title" maxlength="120" required></label>
+<label>Deadline<input name="deadline" type="date" required></label>
+<label>Description<textarea name="description" maxlength="1500"></textarea></label>
+<label>Required documents · one per line<textarea name="required" required></textarea></label>
+<label>Optional documents · one per line<textarea name="optional"></textarea></label>
+<p>Renaming a document resets its checkmarks.</p>
+<button>Save opportunity</button> <button type="button" class="light" id="cancel">Cancel</button></form>
+<div id="cards"></div></section>
+<div role="status" id="notice"></div>
+</main><script type="module" src="/app.js"></script></html>

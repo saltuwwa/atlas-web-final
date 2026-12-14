@@ -1,0 +1,49 @@
+import os
+from dotenv import load_dotenv
+from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint, Boolean, create_engine
+from sqlalchemy.orm import DeclarativeBase, Session
+
+load_dotenv()
+engine = create_engine(os.environ["DATABASE_URL"])
+
+def database():
+    with Session(engine) as session:
+        yield session
+
+class Base(DeclarativeBase):
+    pass
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    username = Column(String, unique=True, nullable=False)
+    digest = Column(String, nullable=False)
+    role = Column(String, default="student", nullable=False)
+
+class Opportunity(Base):
+    __tablename__ = "opportunities"
+    id = Column(Integer, primary_key=True)
+    owner = Column(ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    deadline = Column(Date, nullable=False)
+    description = Column(String, nullable=False)
+
+class Item(Base):
+    __tablename__ = "checklist_items"
+    id = Column(Integer, primary_key=True)
+    opportunity = Column(ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False)
+    label = Column(String, nullable=False)
+    mandatory = Column(Boolean, nullable=False)
+    __table_args__ = (UniqueConstraint("opportunity","label"),)
+
+class Application(Base):
+    __tablename__ = "applications"
+    id = Column(Integer, primary_key=True)
+    student = Column(ForeignKey("users.id"), nullable=False)
+    opportunity = Column(ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False)
+    __table_args__ = (UniqueConstraint("student","opportunity"),)
+
+class Completed(Base):
+    __tablename__ = "completed"
+    application = Column(ForeignKey("applications.id", ondelete="CASCADE"), primary_key=True)
+    item = Column(ForeignKey("checklist_items.id", ondelete="CASCADE"), primary_key=True)

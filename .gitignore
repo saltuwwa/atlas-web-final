@@ -1,0 +1,12 @@
+.env
+__pycache__/
+.pytest_cache/
+.venv/
+.git/
+
+.folio/
+.localdb/
+.install.log
+
+preview.db*
+.local-test.log
