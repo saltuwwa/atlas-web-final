@@ -1,4 +1,4 @@
-# Folio · Scholarship Deadline Planner
+# web-final · Folio Scholarship Deadline Planner
 
 CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
 
