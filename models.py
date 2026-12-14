@@ -2,7 +2,7 @@ import os
 from dotenv import load_dotenv
 from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint, Boolean, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session
-from sqlalchemy import JSON
+from sqlalchemy import JSON, false
 from sqlalchemy.dialects.postgresql import JSONB
 
 load_dotenv()
@@ -43,6 +43,7 @@ class Item(Base):
 class Application(Base):
     __tablename__ = "applications"
     id = Column(Integer, primary_key=True)
+    started = Column(Boolean, nullable=False, default=False, server_default=false())
     student = Column(ForeignKey("users.id"), nullable=False)
     opportunity = Column(ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False)
     __table_args__ = (UniqueConstraint("student","opportunity"),)
