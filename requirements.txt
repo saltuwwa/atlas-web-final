@@ -8,4 +8,5 @@ argon2-cffi
 python-dotenv
 pytest
 httpx
+beautifulsoup4>=4.13,<5
 pydantic>=2,<3

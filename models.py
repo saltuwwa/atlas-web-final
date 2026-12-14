@@ -2,6 +2,8 @@ import os
 from dotenv import load_dotenv
 from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint, Boolean, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy import JSON
+from sqlalchemy.dialects.postgresql import JSONB
 
 load_dotenv()
 engine = create_engine(os.environ["DATABASE_URL"])
@@ -27,6 +29,8 @@ class Opportunity(Base):
     title = Column(String, nullable=False)
     deadline = Column(Date, nullable=False)
     description = Column(String, nullable=False)
+    import_key = Column(String, unique=True)
+    discovery = Column(JSON().with_variant(JSONB, "postgresql"))
 
 class Item(Base):
     __tablename__ = "checklist_items"
