@@ -1,0 +1,14 @@
+test:
+  image: python:3.13-slim
+  services:
+    - name: postgres:17
+      alias: db
+  variables:
+    POSTGRES_DB: folio_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: "$CI_JOB_ID-$CI_PIPELINE_ID"
+  script:
+    - python -m pip install -r requirements.txt
+    - export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(40))')"
+    - export TEST_DATABASE_URL="postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db/folio_test"
+    - python -m pytest -q

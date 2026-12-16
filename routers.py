@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import select
+from sqlalchemy import and_, select
+from readiness import readiness
 from models import User, Opportunity, Application, Completed, Item, database
 from schemas import BoardMove, Credentials, Listing, Change
 from services import current, hasher, token, check, commit, update, items
@@ -29,13 +30,30 @@ def login(data:Credentials,db=DB):
 
 @router.get("/planner")
 def planner(user=ME,db=DB):
-    result=[]
-    for o in db.scalars(select(Opportunity).order_by(Opportunity.deadline,Opportunity.id)):
-        app=db.scalar(select(Application).filter_by(student=user.id,opportunity=o.id))
+    # One consistent snapshot, with progress scoped to the signed-in student.
+    statement = (
+        select(Opportunity, Application, Item, Completed.item)
+        .outerjoin(Application, and_(Application.opportunity == Opportunity.id,
+                                     Application.student == user.id))
+        .outerjoin(Item, Item.opportunity == Opportunity.id)
+        .outerjoin(Completed, and_(Completed.application == Application.id,
+                                   Completed.item == Item.id))
+        .order_by(Opportunity.deadline, Opportunity.id, Item.id)
+    )
+    grouped = {}
+    for opportunity, application, document, checked in db.execute(statement):
+        _, _, docs, done = grouped.setdefault(
+            opportunity.id, (opportunity, application, [], set())
+        )
+        if document is not None:
+            docs.append(document)
+        if checked is not None:
+            done.add(checked)
+
+    result = []
+    for o, app, docs, done in grouped.values():
         if o.discovery and o.discovery.get("archived") and not app:
             continue
-        done=set(db.scalars(select(Completed.item).filter_by(application=app.id))) if app else set()
-        docs=items(db,o.id)
         source=(o.discovery or {}).get("source", {})
         status=source.get("availability") or "unknown"
         if o.deadline < datetime.now(timezone.utc).date():
@@ -50,7 +68,7 @@ def planner(user=ME,db=DB):
             funding=(source.get("evidence") or {}).get("funding") or source.get("funding_type"),
             last_checked_at=source.get("last_checked_at"),
             archived=bool((o.discovery or {}).get("archived")),
-            ready=bool(app) and (not o.import_key or any(d.mandatory for d in docs)) and readiness(docs,done),
+            ready=bool(app) and readiness(docs, done),
             documents=[dict(id=d.id,label=d.label,required=d.mandatory,done=d.id in done) for d in docs]))
     return dict(username=user.username,role=user.role,listings=result)
 
@@ -82,7 +100,7 @@ def remove(oid:int,user=ME,db=DB):
 @router.post("/opportunities/{oid}/save",status_code=201)
 def save(oid:int,user=ME,db=DB):
     check(user,"student")
-    row=db.get(Opportunity,oid)
+    row=db.get(Opportunity, oid, with_for_update={"read": True})
     if not row or (row.discovery or {}).get("archived"):
         raise HTTPException(404,"Opportunity unavailable")
     app=Application(student=user.id,opportunity=oid)
@@ -113,8 +131,8 @@ def move(aid:int,data:BoardMove,user=ME,db=DB):
     if data.target=="ready":
         if not required:
             raise HTTPException(409,"Required documents are unconfirmed")
-        for iid in required-set(rows):
-            db.add(Completed(application=aid,item=iid))
+        if not readiness(documents, set(rows)):
+            raise HTTPException(409, "Complete every required document before moving to Ready.")
     elif data.target=="todo":
         for row in rows.values():
             db.delete(row)
@@ -138,4 +156,3 @@ def toggle(aid:int,iid:int,data:Change,user=ME,db=DB):
     elif row and not data.done:
         db.delete(row)
     commit(db)
-from readiness import readiness

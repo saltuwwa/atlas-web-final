@@ -22,7 +22,7 @@ async function api(path,method='GET',body){
   const res=await fetch('/api/'+path,{method,headers,body:JSON.stringify(body)})
   if(res.status===401 && token) logout()
   if(!res.ok){
-    const detail=(await res.json()).detail
+    const detail=(await res.json().catch(()=>({}))).detail
     throw Error(Array.isArray(detail)?detail.map(d=>d.loc.at(-1)+' — '+d.msg).join(', '):detail||'Request failed')
   }
   return res.json()
@@ -30,7 +30,8 @@ async function api(path,method='GET',body){
 async function run(action,message=''){
   if(busy)return
   busy=true
-  $('main').inert=true
+  $('#board').inert=true
+  $('#auth').inert=true
   clearTimeout(timer)
   notice.textContent='Loading…'
   try{
@@ -41,8 +42,15 @@ async function run(action,message=''){
     timer=setTimeout(()=>notice.textContent='',2400)
   }catch(e){
     notice.textContent=e.message+' · Refresh to reload.'
-    if(data)render()
-  }finally{busy=false;$('main').inert=false}
+    if(data){
+      try{ data=await api('planner') }catch{ /* Keep the last successful view. */ }
+      render()
+    }
+  }finally{
+    busy=false
+    $('#board').inert=false
+    $('#auth').inert=false
+  }
 }
 auth.onsubmit=e=>{
   e.preventDefault()
@@ -71,6 +79,9 @@ editor.onsubmit=e=>{
   run(async()=>{
     selected=await api('opportunities'+(editing?'/'+editing:''),editing?'PUT':'POST',body)
     editor.hidden=true
+    tab='Discover'
+    query=school=''
+    when='all'
   },'Opportunity saved')
 }
 let selected, tab='Discover', query='', when='upcoming', school=''
@@ -138,13 +149,21 @@ function moveCard(o,target){
   const checked=o.documents.filter(d=>d.done)
   const move={target:['todo','started','ready'][target],checked:checked.map(d=>d.id),required:required.map(d=>d.id)}
   const send=()=>run(()=>api('applications/'+o.application+'/stage','PUT',move),'Moved to '+stages[target])
-  if(target===2&&!required.length){
+  if(target===2){
+    if(required.length){
+      expanded=o.id
+      render()
+      notice.textContent='Check each required document to reach Ready.'
+      const pending=cards.querySelector('[data-program="'+o.id+'"] .fold input[data-required]:not(:checked)')
+      pending?.focus()
+      return
+    }
     notice.textContent='Ready is locked. Ask the coordinator to confirm required documents.'
     clearTimeout(timer)
     timer=setTimeout(()=>notice.textContent='',4500)
     return
   }
-  if(target===1&&!o.ready||target===0&&!checked.length)return send()
+  if((target===1&&!o.ready)||(target===0&&!checked.length))return send()
   const modal=add(document.body,'dialog','','moveDialog')
   const form=add(modal,'form','')
   add(form,'h2','Move to '+stages[target]+'?')
@@ -155,14 +174,14 @@ function moveCard(o,target){
     select=add(label,'select','')
     for(const d of required)select.add(new Option(d.label,d.id))
   }else{
-    add(form,'p',target===2?'Confirm you have all these documents. They will be marked complete.':'This will clear these checkmarks, including any optional documents.')
+    add(form,'p','This will clear these checkmarks, including any optional documents.')
     const list=add(form,'ul','')
-    for(const d of target===2?required.filter(d=>!d.done):checked)add(list,'li',d.label)
+    for(const d of checked)add(list,'li',d.label)
   }
   const cancel=add(form,'button','Cancel','light')
   cancel.type='button'
   cancel.onclick=()=>modal.close()
-  add(form,'button',target===2?'Confirm ready':target===1?'Reopen':'Clear and move')
+  add(form,'button',target===1?'Reopen':'Clear and move')
   form.onsubmit=e=>{
     e.preventDefault()
     if(select)move.reopen=Number(select.value)
@@ -225,6 +244,19 @@ function requirementNote(box,o){
     link.rel='noopener noreferrer'
   }
 }
+function progress(parent,o,style,container=parent){
+  const required=mandatory(o)
+  const docs=required.length?required:o.documents
+  const done=docs.filter(d=>d.done).length
+  const label=done+' of '+docs.length+(required.length?' required':' optional')
+  add(parent,'span',label)
+  const track=add(container,'div','',style)
+  track.setAttribute('role','progressbar')
+  track.setAttribute('aria-label',required.length?'Required documents':'Optional documents')
+  track.setAttribute('aria-valuenow',done)
+  track.setAttribute('aria-valuemax',docs.length)
+  add(track,'span','').style.width=100*done/docs.length+'%'
+}
 function renderBoard(list){
   const lanes=add(cards,'div','','lanes')
   for(const [index,title] of stages.entries()){
@@ -236,6 +268,7 @@ function renderBoard(list){
     if(!items.length)add(lane,'div','No applications here','vacant')
     for(const o of items){
       const box=add(lane,'div','','task')
+      box.dataset.program=o.id
       draggableCard(box,o,index)
       const open=add(box,'button','','program')
       open.onclick=()=>{selected=o.id;boardView=false;sessionStorage.planView='list';render()
@@ -259,15 +292,14 @@ function renderBoard(list){
         if(fold.open)expanded=o.id
         else if(expanded===o.id)expanded=null
       }
-      const done=o.documents.filter(d=>d.done).length
-      const summary=add(fold,'summary',(mandatory(o).length?'Checklist · ':'Optional · ')+done+' of '+o.documents.length)
-      const bar=add(summary,'span','','meter')
-      add(bar,'span','').style.width=100*done/o.documents.length+'%'
+      const summary=add(fold,'summary','')
+      progress(summary,o,'meter')
       for(const d of o.documents){
         const label=add(fold,'label','')
         const input=add(label,'input','')
         input.type='checkbox'
         input.checked=d.done
+        if(d.required)input.dataset.required="true"
         add(label,'span',d.label+(d.required?'':' (optional)'))
         input.onchange=()=>{
           expanded=o.id
@@ -287,6 +319,7 @@ function render(){
   nav.replaceChildren()
   for(const title of admin?['Discover','Updates']:['Discover','My plan','Updates']){
     const el=add(nav,'button',title,tab===title?'active':'')
+    if(tab===title)el.setAttribute('aria-current','page')
     el.onclick=()=>{tab=title;editor.hidden=true;query='';school='';when=title==='Discover'?'upcoming':'all';render()}
   }
   const updates=tab==='Updates', plan=tab==='My plan'
@@ -314,7 +347,7 @@ function render(){
     if(![o.title,o.university,o.country].join(' ').toLowerCase().includes(query.toLowerCase()))return false
     if(when==='open')return openNow(o)
     if(when==='past')return expired(o)
-    if(when==='soon')return !expired(o)&&days(o)<=30
+    if(when==='soon')return available(o)&&days(o)<=30
     return when==='all'||!expired(o)
   })
   cards.replaceChildren()
@@ -397,9 +430,7 @@ function detail(panel,o){
     add(panel,'p','No confirmed document list. Check the university page for requirements.','hint')
     return
   }
-  add(head,'span',count+' of '+total+(mandatory(o).length?' complete':' optional complete'))
-  const track=add(panel,'div','','track')
-  add(track,'div','').style.width=count/Math.max(total,1)*100+'%'
+  progress(head,o,'track',panel)
   for(const d of o.documents){
     const label=add(panel,'label','')
     add(label,'span',d.label+(d.required?'':' (optional)'))
