@@ -86,23 +86,52 @@ const slides=[
   ['In the lecture hall','Students attending a university lecture'],
   ['University of Auckland, New Zealand','University clock tower framed by trees']
 ]
-let slide=0, sliding=false, pendingStep=0
-async function rotate(step){
-  clearTimeout(slideTimer)
-  if(sliding){pendingStep=step;return}
+const vista=$('.vista'), playback=$('#playback')
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let slide=0, target=0, sliding=false, paused=reduced.matches, visible=true
+let progress, autoStep=1
+const markers=slides.map(([label],i)=>{
+  const marker=add($('#timeline'),'button','')
+  marker.setAttribute('aria-label','Show '+label)
+  marker.onclick=()=>showSlide(i)
+  add(marker,'i','')
+  return marker
+})
+
+function scheduleSlide(){
+  const running=visible&&!paused&&!document.hidden&&!access.open&&!$('#intro').hidden
+  vista.classList.toggle('still',!running)
+  playback.setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow')
+  playback.querySelector('path').setAttribute('d',paused?'M5 2l11 7-11 7z':'M4 3h3v12H4zm7 0h3v12h-3z')
+  if(!progress||sliding)return
+  if(running)progress.play()
+  else progress.pause()
+}
+function startSlide(){
+  markers.forEach((marker,i)=>marker.setAttribute('aria-current',String(i===slide)))
+  progress?.cancel()
+  progress=markers[slide].firstChild.animate(
+    [{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:6000,fill:'both'})
+  progress.onfinish=()=>rotate(autoStep,true)
+  scheduleSlide()
+}
+function rotate(step,automatic=false){
+  showSlide((target+step+slides.length)%slides.length,automatic)
+}
+async function showSlide(index,automatic=false){
+  target=index
+  if(sliding||slide===index)return
   sliding=true
-  slide=(slide+step+slides.length)%slides.length
-  const [label,alt]=slides[slide]
+  progress.pause()
   const current=$('#scene').parentElement
   const incoming=current.cloneNode(true)
   const img=incoming.querySelector('img')
   const source=incoming.querySelector('source')
   img.removeAttribute('id')
   source.removeAttribute('id')
-  source.srcset='/photos/scene-'+slide+'-sm.webp'
-  img.src='/photos/scene-'+slide+'.webp'
-  img.alt=alt
-  incoming.style.visibility='hidden'
+  source.srcset='/photos/scene-'+index+'-sm.webp'
+  img.src='/photos/scene-'+index+'.webp'
+  img.alt=slides[index][1]
   incoming.setAttribute('aria-hidden','true')
   current.after(incoming)
   try{
@@ -110,36 +139,38 @@ async function rotate(step){
   }catch{
     incoming.remove()
     sliding=false
-    pendingStep=0
-    scheduleSlide()
+    if(target!==index)return showSlide(target)
+    autoStep=(index-slide+slides.length)%(slides.length)+1
+    if(autoStep===slides.length)autoStep=1
+    target=slide
+    startSlide()
     return
   }
-  current.setAttribute('aria-hidden','true')
-  current.querySelector('img').removeAttribute('id')
-  current.querySelector('source').removeAttribute('id')
+  if(target!==index){
+    incoming.remove()
+    sliding=false
+    if(target===slide)return startSlide()
+    return showSlide(target)
+  }
+  slide=index
+  autoStep=1
+  $('#slideNum').textContent=String(slide+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0')
+  $('#campus').textContent=slides[index][0]
+  markers.forEach((marker,i)=>marker.setAttribute('aria-current',String(i===slide)))
+  progress.cancel()
+  incoming.removeAttribute('aria-hidden')
+  if(!reduced.matches){
+    $('#campus').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],240)
+    const fade=incoming.animate([{opacity:0},{opacity:1}],
+      {duration:automatic?950:280,easing:'cubic-bezier(.4,0,.2,1)'})
+    await fade.finished
+  }
+  current.remove()
   img.id='scene'
   source.id='portrait'
-  incoming.removeAttribute('aria-hidden')
-  incoming.style.visibility=''
-  $('#slideNum').textContent=String(slide+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0')
-  $('#campus').textContent=label
-  scheduleSlide()
-  const options={
-    duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1050,
-    easing:'cubic-bezier(.65,0,.25,1)',fill:'both'
-  }
-  const frame=x=>({transform:'translate3d('+x+'%,0,0)'})
-  const outgoing=current.animate([frame(0),frame(-100*step)],options)
-  const entering=incoming.animate([frame(100*step),frame(0)],options)
-  await Promise.all([outgoing.finished,entering.finished])
-  current.remove()
-  entering.cancel()
   sliding=false
-  if(pendingStep){
-    const next=pendingStep
-    pendingStep=0
-    rotate(next)
-  }
+  startSlide()
+  if(target!==slide)showSlide(target)
 }
 const demoBoxes=[...document.querySelectorAll('.pass input')]
 function updateDemo(){
@@ -152,17 +183,34 @@ function updateDemo(){
 }
 demoBoxes.forEach(box=>box.onchange=updateDemo)
 updateDemo()
-let slideTimer
-function scheduleSlide(){
-  clearTimeout(slideTimer)
-  if(document.hidden||access.open||$('#intro').hidden)return
-  slideTimer=setTimeout(()=>rotate(1),4000)
-}
 document.addEventListener('visibilitychange',scheduleSlide)
 access.addEventListener('close',scheduleSlide)
-scheduleSlide()
+reduced.onchange=()=>{paused=reduced.matches;scheduleSlide()}
+playback.onclick=()=>{paused=!paused;scheduleSlide()}
 $('#prev').onclick=()=>rotate(-1)
 $('#next').onclick=()=>rotate(1)
+$('.sceneNav').onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault()
+    rotate(e.key==='ArrowLeft'?-1:1)
+  }
+}
+let touch
+vista.addEventListener('touchstart',e=>{
+  touch=e.touches.length===1&&!e.target.closest('button,a,.pass')?e.touches[0]:null
+},{passive:true})
+vista.addEventListener('touchend',e=>{
+  if(!touch)return
+  const dx=e.changedTouches[0].clientX-touch.clientX
+  const dy=e.changedTouches[0].clientY-touch.clientY
+  touch=null
+  if(Math.abs(dx)>Math.max(48,Math.abs(dy)*1.6))rotate(dx<0?1:-1)
+})
+new IntersectionObserver(([entry])=>{
+  visible=entry.isIntersecting
+  scheduleSlide()
+}).observe($('.pitch'))
+startSlide()
 auth.onsubmit=e=>{
   e.preventDefault()
   run(async()=>{
@@ -400,7 +448,7 @@ function renderBoard(list){
 }
 function render(){
   $('#intro').hidden=true
-  clearTimeout(slideTimer)
+  scheduleSlide()
   $('header').hidden=false
   if(access.open)access.close()
   $('#board').hidden=false
