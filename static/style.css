@@ -1,14 +1,20 @@
+@font-face{font-family:Geist;src:url(/fonts/Geist-Variable.woff2) format('woff2');font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
-:root{--blue:#2146e8;--line:1px solid #d6d8dc;--pad:clamp(14px,2vw,36px)}
-body{margin:0;color:#111215;font:15px/1.45 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}
+:root{--blue:#2146e8;--line:1px solid #d6d8dc;--pad:clamp(14px,2vw,36px);--bg:#fff;--ease:cubic-bezier(.23,1,.32,1)}
+body{margin:0;color:#111215;background:var(--bg);font:15px/1.5 Geist,system-ui,-apple-system,'Segoe UI',sans-serif;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 header,nav,#account,.bar,.line,.controls,#actions,.meta{display:flex;align-items:center;gap:16px}
 header,.bar{padding:0 var(--pad);border-bottom:var(--line)}
 header{height:62px;gap:3vw}
-strong{font-size:29px;letter-spacing:-1.7px;border-right:var(--line);padding-right:3vw;line-height:1}
+header .logo{font-size:29px;font-weight:800;letter-spacing:-1.7px;border:0;border-right:var(--line);border-radius:0;padding:0 3vw 0 0;margin:0;line-height:1;background:none;color:inherit}
+header .logo:hover{background:none;color:var(--blue)}
 button,input,textarea,select{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid transparent;background:var(--blue);color:white;padding:9px 20px;transition:background .18s,color .18s}
-button:hover{background:#1133be}
+button{cursor:pointer;border:1px solid transparent;background:var(--blue);color:white;padding:9px 18px;border-radius:8px;font-weight:500;transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .14s var(--ease)}
+@media(hover:hover) and (pointer:fine){button:hover{background:#1133be}}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.55;cursor:progress}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+nav button,aside button,.link,#account button,.row,.program{border-radius:0}
 .light{color:inherit;background:white;border-color:#a3a5aa}
 .light:hover,nav button:hover,.link:hover,aside button:hover,.row:hover{color:var(--blue);background:#f5f7ff}
 nav{gap:2.5vw;height:100%}
@@ -265,7 +271,7 @@ header .themeSwitch:hover,#intro .top .themeSwitch:hover{background:#ffffff32;bo
 [data-theme=dark] .themeSwitch .sun{display:block}
 .tear{justify-content:center;color:#46566c;border-top:1px solid #d6dce4}
 [data-theme=dark]{
- color-scheme:dark;--blue:#91afff;--line:1px solid #334057;
+ color-scheme:dark;--blue:#91afff;--line:1px solid #334057;--bg:#0c1321;
  --base:#0c1321;--panel:#151f31;--muted:#b5c1d6;--text:#f3f6ff;--active:#213459
 }
 [data-theme=dark] body,[data-theme=dark] #intro,[data-theme=dark] #cards>.lanes{background:var(--base);color:var(--text)}
