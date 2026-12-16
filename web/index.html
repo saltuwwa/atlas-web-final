@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>atlas. — Scholarship planner</title>
+<script>
+try {
+  document.documentElement.dataset.theme=localStorage.getItem('atlas.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
+} catch {}
+</script>
+<link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet"  href="/style.css?v=atlas6">
+<dialog id="access" aria-labelledby="accessTitle">
+<button id="dismiss" aria-label="Close">×</button><h2 id="accessTitle">Sign in</h2>
+<form id="auth">
+<div id="google" hidden><a class="google" href="/api/auth/google/login"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.6-3.8-12.3-9H4.4v5.7C8 41.1 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.7 28.3c-.4-1.3-.7-2.8-.7-4.3s.3-3 .7-4.3V14H4.4C2.9 17 2 20.4 2 24s.9 7 2.4 10z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.1 29.9 2 24 2 15.4 2 8 6.9 4.4 14l7.3 5.7c1.7-5.2 6.6-9 12.3-9z"/></svg>Continue with Google</a><p class="or"><span>or</span></p></div>
+<label>Username<input name="username" required pattern="[A-Za-z0-9_.\-]{3,40}" title="3–40 letters, numbers, dots, underscores or hyphens"></label>
+<label>Password<input name="password" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters"></label>
+<button id="submitAuth" value="login">Sign in</button><div id="feedback" role="status"></div>
+<button type="button" id="switchAuth" class="link">Register as student</button></form></dialog>
+<header hidden><button type="button" class="logo" id="home" aria-label="atlas. home page">atlas.</button><nav></nav><button type="button" class="themeSwitch" aria-label="Switch to dark theme"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g></svg></button><span id="account"></span></header>
+<main><section id="intro">
+<div class="vista"><picture><source id="portrait" media="(max-width:850px)" srcset="/photos/scene-0-sm.webp"><img id="scene" src="/photos/scene-0.webp" alt="Graduates throwing their caps into the air" fetchpriority="high"></picture>
+<div class="top"><a class="logo" href="#intro">atlas.</a><a href="#programs">Scholarships</a><a href="#guide">How it works</a>
+<button type="button" class="themeSwitch" aria-label="Switch to dark theme"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g></svg></button><button data-entry="login" class="plain">Sign in</button></div>
+<div class="hero"><div class="pitch"><h1>Scholarships,<br>organised.</h1>
+<p>Find funding for your degree. Track deadlines and documents for every application in one place.</p>
+<button data-entry="register">Create my plan <span>→</span></button></div>
+</div>
+<div class="sceneNav" role="group" aria-label="Campus slideshow">
+<div><button id="prev" aria-label="Previous campus">&#8592;</button>
+<button id="playback" aria-label="Pause slideshow"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 3h3v12H4zm7 0h3v12h-3z"/></svg></button>
+<button id="next" aria-label="Next campus">&#8594;</button></div>
+<span id="slideNum">01 / 06</span><div id="timeline"></div>
+<span id="campus">Graduation day</span></div></div>
+<section id="programs"><h2>Featured scholarships</h2><div class="tiles"><a href="https://www.sydney.edu.au/scholarships/e/honours-scholarship.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/132.webp" alt=""><small>University of Sydney · Australia</small><h3>University of Sydney Honours Scholarship <span>↗</span></h3></a><a href="https://www.auckland.ac.nz/en/study/scholarships-and-awards/find-a-scholarship/the-jackson-family-foundation-scholarship-750-all.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/14.webp" alt=""><small>University of Auckland · New Zealand</small><h3>The Jackson Family Foundation Scholarship <span>↗</span></h3></a><a href="https://www.sydney.edu.au/scholarships/d/the-william-cooper-and-nephews--scholarship.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/147.webp" alt=""><small>University of Sydney · Australia</small><h3>The William Cooper and Nephews&#x27; Scholarship <span>↗</span></h3></a></div><p>Check the university website for current dates and requirements.</p></section>
+<section id="guide"><div><h2>How it works</h2><div class="tiles">
+<div><b>01</b><h3>Discover programs</h3><p>Search by university or country and filter by deadline.</p></div>
+<div><b>02</b><h3>Build your shortlist</h3><p>Save scholarships to My plan and see your next deadline first.</p></div>
+<div><b>03</b><h3>Check your documents</h3><p>Tick off each required document to move your application to Ready.</p></div></div>
+<button data-entry="register">Start planning <span>→</span></button></div>
+<section class="pass" aria-label="Interactive checklist example">
+<div class="passTop">Try the checklist</div>
+<h2>Future Engineers Grant</h2>
+<div class="progressText"><span id="demoStatus" aria-live="polite">In progress</span><span id="demoCount">2 / 3</span></div>
+<div class="rail"><div></div></div>
+<label><input type="checkbox" checked><span>Transcript</span></label>
+<label><input type="checkbox" checked><span>Project outline</span></label>
+<label><input type="checkbox"><span>Personal statement</span></label>
+<div class="tear"><span id="demoHint">Tick the last item to finish</span></div>
+</section></section>
+<footer><a href="#intro" class="logo">atlas.</a><a href="/photos/credits.html">Credits</a><a href="/privacy.html">Privacy</a><a href="#intro">Back to top ↑</a></footer>
+</section>
+<section hidden id="board"><div class="bar"><h1 id="heading"></h1><span id="summary"></span><div id="actions"></div></div>
+<dialog><form id="filters"><h2>Preferences</h2>
+<label>Program, university or country<input name="query" type="search"></label>
+<label>University<select name="school"><option value="">All universities</option></select></label>
+<label>Deadline<select name="when"><option value="upcoming">Upcoming deadlines</option><option value="all">All deadlines</option><option value="open">Open only</option><option value="soon">Next 30 days</option><option value="past">Past deadlines</option></select></label>
+<button>Apply</button> <button type="reset" class="light">Reset</button> <button type="button" id="close" class="light">Cancel</button></form></dialog>
+<form hidden id="editor">
+<label>Scholarship name<input name="title" maxlength="120" required></label>
+<label>Deadline<input name="deadline" type="date" required></label>
+<label>Description<textarea name="description" maxlength="1500"></textarea></label>
+<label>Required documents · one per line<textarea name="required" required></textarea></label>
+<label>Optional documents · one per line<textarea name="optional"></textarea></label>
+<p>Renaming a document resets its checkmarks.</p>
+<button>Save opportunity</button> <button type="button" class="light" id="cancel">Cancel</button></form>
+<div id="cards"></div></section>
+<section id="workspace" hidden></section>
+<link rel="stylesheet" href="/scout.css?v=atlas6">
+<link rel="stylesheet" href="/calendar.css?v=atlas6">
+<div role="status" id="notice"></div>
+</main><script type="module" src="/app.js?v=atlas6"></script></html>

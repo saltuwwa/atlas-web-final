@@ -1,0 +1,52 @@
+# pytest -v · 2026-12-16T16:19Z · PostgreSQL 18 (folio_test) · Python 3.12.0
+test_api.py::test_register PASSED
+test_api.py::test_login PASSED
+test_api.py::test_protected PASSED
+test_api.py::test_create PASSED
+test_api.py::test_edit_denied PASSED
+test_api.py::test_invalid PASSED
+test_api.py::test_duplicate PASSED
+test_api.py::test_privacy PASSED
+test_api.py::test_readiness PASSED
+test_api.py::test_move_card PASSED
+test_rules.py::Rules::test_change PASSED
+test_rules.py::Rules::test_combinations PASSED
+test_scout.py::test_interpret PASSED
+test_scout.py::test_tools PASSED
+test_scout.py::test_evidence PASSED
+test_scout.py::test_eligibility PASSED
+test_scout.py::test_dates PASSED
+test_scout.py::test_fallback[failure0] PASSED
+test_scout.py::test_fallback[failure1] PASSED
+test_scout.py::test_fallback[None] PASSED
+test_scout.py::test_cost_limit PASSED
+test_scout.py::test_untrusted PASSED
+test_scout.py::test_ownership_and_context PASSED
+test_scout.py::test_memory_and_brief PASSED
+test_scout.py::test_mission_controls PASSED
+test_scout.py::test_changes_and_ignore PASSED
+test_scout.py::test_schedule_and_recovery PASSED
+test_scout.py::test_onboard_draft_and_privacy PASSED
+test_scout.py::test_create_delete_and_limits PASSED
+test_scout.py::test_registry_validation PASSED
+test_scout.py::test_lifecycle_and_planner PASSED
+test_scout.py::test_invalid_plan_falls_back PASSED
+test_scout.py::test_step_budget PASSED
+tests/scraper/test_database.py::test_import_and_progress PASSED
+tests/scraper/test_matching.py::test_eligibility PASSED
+tests/scraper/test_scraper.py::test_real_pages PASSED
+tests/scraper/test_scraper.py::test_date[2027-02-05] PASSED
+tests/scraper/test_scraper.py::test_date[5 February 2027] PASSED
+tests/scraper/test_scraper.py::test_date[February 5, 2027] PASSED
+tests/scraper/test_scraper.py::test_date[05/02/2027] PASSED
+tests/scraper/test_scraper.py::test_invalid PASSED
+tests/scraper/test_scraper.py::test_documents PASSED
+tests/scraper/test_scraper.py::test_duplicates PASSED
+tests/scraper/test_scraper.py::test_changes PASSED
+tests/scraper/test_scraper.py::test_expired_and_rolling PASSED
+tests/scraper/test_scraper.py::test_temporary_failure_and_robots PASSED
+tests/scraper/test_scraper.py::test_overlap PASSED
+tests/scraper/test_scraper.py::test_dry_run PASSED
+tests/scraper/test_scraper.py::test_partial_documents_and_new_cycle PASSED
+tests/scraper/test_scraper.py::test_snapshot PASSED
+==================== 50 passed, 8 subtests passed in 7.99s ====================

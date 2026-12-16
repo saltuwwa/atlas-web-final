@@ -1,0 +1,86 @@
+import os
+from dotenv import load_dotenv
+from sqlalchemy import Column, Integer, String, Date, DateTime, ForeignKey, UniqueConstraint, Boolean, create_engine
+from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy import JSON, false
+from sqlalchemy.dialects.postgresql import JSONB
+
+load_dotenv()
+
+
+def database_url():
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        raise RuntimeError("Set DATABASE_URL to a PostgreSQL connection string")
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+engine = create_engine(database_url(), pool_pre_ping=True)
+
+def database():
+    with Session(engine) as session:
+        yield session
+
+class Base(DeclarativeBase):
+    pass
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    username = Column(String, unique=True, nullable=False)
+    digest = Column(String, nullable=False)
+    role = Column(String, default="student", nullable=False)
+    email = Column(String)
+    google_sub = Column(String)
+    __table_args__ = (UniqueConstraint("google_sub",name="uq_users_google_sub"),)
+
+class Opportunity(Base):
+    __tablename__ = "opportunities"
+    id = Column(Integer, primary_key=True)
+    owner = Column(ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    deadline = Column(Date, nullable=False)
+    description = Column(String, nullable=False)
+    import_key = Column(String, unique=True)
+    discovery = Column(JSON().with_variant(JSONB, "postgresql"))
+
+class Item(Base):
+    __tablename__ = "checklist_items"
+    id = Column(Integer, primary_key=True)
+    opportunity = Column(ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False)
+    label = Column(String, nullable=False)
+    mandatory = Column(Boolean, nullable=False)
+    __table_args__ = (UniqueConstraint("opportunity","label"),)
+
+class Application(Base):
+    __tablename__ = "applications"
+    id = Column(Integer, primary_key=True)
+    started = Column(Boolean, nullable=False, default=False, server_default=false())
+    student = Column(ForeignKey("users.id"), nullable=False)
+    opportunity = Column(ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False)
+    __table_args__ = (UniqueConstraint("student","opportunity"),)
+
+class Completed(Base):
+    __tablename__ = "completed"
+    application = Column(ForeignKey("applications.id", ondelete="CASCADE"), primary_key=True)
+    item = Column(ForeignKey("checklist_items.id", ondelete="CASCADE"), primary_key=True)
+
+class GoogleToken(Base):
+    __tablename__ = "google_tokens"
+    student = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    email = Column(String, nullable=False)
+    # Encrypted. NULL means Google refused it and the student has to reconnect.
+    refresh_token = Column(String)
+    scopes = Column(String, nullable=False)
+    created = Column(DateTime(timezone=True), nullable=False)
+
+class CalendarEvent(Base):
+    __tablename__ = "calendar_events"
+    student = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    key = Column(String, primary_key=True)
+    event_id = Column(String, nullable=False)
+    digest = Column(String, nullable=False)
+    synced = Column(DateTime(timezone=True), nullable=False)

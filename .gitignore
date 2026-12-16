@@ -3,7 +3,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 .git/
-
+credentials.json
 .folio/
 .localdb/
 .install.log
@@ -14,5 +14,15 @@ preview.db*
 .idea/
 .DS_Store
 *.log
+.env.*
+!.env.example
+
+.aws/
+**/.aws/
+*redentials*.csv
+*ccessKeys*.csv
+*.pem
+*.key
+credentials
 .env.*
 !.env.example
