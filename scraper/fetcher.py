@@ -31,9 +31,12 @@ class Fetcher:
             self.rules.allow_all = True
 
     def request(self, url):
-        for attempt in range(3):
+        attempts = getattr(self.client, "scout_attempts", 3)
+        for attempt in range(attempts):
+            if time.monotonic() >= getattr(self.client, "scout_end", float("inf")):
+                raise RuntimeError("time limit")
             wait = self.next_request - time.monotonic()
-            if wait > 60:
+            if wait > 60 or time.monotonic()+wait > getattr(self.client, "scout_end", float("inf")):
                 raise RuntimeError("domain cooling down")
             time.sleep(max(0, wait))
             delay = 2 ** (attempt + 1)
@@ -49,10 +52,10 @@ class Fetcher:
                         delay = max(delay, seconds)
                     except (TypeError, ValueError, OverflowError):
                         pass
-                if attempt == 2:
+                if attempt == attempts - 1:
                     response.raise_for_status()
             except (httpx.TimeoutException, httpx.NetworkError):
-                if attempt == 2:
+                if attempt == attempts - 1:
                     raise
             finally:
                 self.next_request = time.monotonic() + self.delay

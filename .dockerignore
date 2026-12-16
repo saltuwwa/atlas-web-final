@@ -10,3 +10,13 @@ __pycache__/
 
 preview.db*
 .local-test.log
+
+.aws/
+**/.aws/
+*redentials*.csv
+*ccessKeys*.csv
+*.pem
+*.key
+credentials
+.env.*
+!.env.example

@@ -10,3 +10,6 @@ pytest
 httpx
 beautifulsoup4>=4.13,<5
 pydantic>=2,<3
+
+boto3>=1.36,<2
+tzdata
