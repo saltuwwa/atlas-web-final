@@ -301,3 +301,16 @@ header .themeSwitch:hover,#intro .top .themeSwitch:hover{background:#ffffff32;bo
  #intro .top button:last-child{padding:9px 10px}
  #account{max-width:65%}
 }
+
+.cover{position:relative;overflow:hidden;container-type:inline-size;color:#fff;background-color:var(--tint);
+ background-image:
+  repeating-radial-gradient(circle at var(--x) var(--y),transparent 0 calc(var(--gap) - 1px),rgb(255 255 255/.16) calc(var(--gap) - 1px) var(--gap)),
+  repeating-radial-gradient(circle at var(--x2) var(--y2),transparent 0 calc(var(--gap)*1.6 - 1px),rgb(255 255 255/.09) calc(var(--gap)*1.6 - 1px) calc(var(--gap)*1.6)),
+  linear-gradient(160deg,rgb(255 255 255/.10),rgb(0 0 0/.22))}
+.cover b{position:absolute;left:8%;bottom:10%;font-size:clamp(15px,15cqi,46px);font-weight:700;letter-spacing:-.04em;line-height:.95;max-width:84%;text-wrap:balance;text-shadow:0 1px 12px rgb(0 0 0/.25)}
+.cover span{position:absolute;left:8%;top:10%;font-size:clamp(9px,5.5cqi,13px);font-weight:500;opacity:.85}
+.cover time{position:absolute;right:7%;top:9%;font-size:clamp(9px,5.5cqi,13px);font-weight:600;padding:2px 7px;border:1px solid rgb(255 255 255/.45);border-radius:999px}
+.row .cover{aspect-ratio:1.65;border-radius:6px}
+article .cover{aspect-ratio:2.45;border-radius:10px;animation:appear .28s ease}
+.program .cover{width:27%;flex:none;aspect-ratio:1.2;border-radius:5px}
+@media(max-width:900px){.program .cover{max-width:110px}}

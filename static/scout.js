@@ -46,9 +46,9 @@ const hints={degree_level:'bachelor, master or phd',reminders:'30, 14, 7, 3, 1',
 const status={open:'Applications open',upcoming:'Opens soon',unconfirmed:'Dates to confirm',closed:'Closed',expired:'Deadline passed'}
 const verdict={meets_known_requirements:'You meet the known requirements',needs_verification:'A few conditions to check',
   missing_qualifications:'Missing a requirement',not_eligible:'Not eligible'}
-const stages={LOAD_CONTEXT:'Context',REVIEW_GOALS:'Goals',IDENTIFY_INFORMATION_GAPS:'Gaps',PLAN_ACTIONS:'Plan',
-  SELECT_TOOLS:'Tools',EXECUTE_TOOLS:'Search',VERIFY_RESULTS:'Verify',UPDATE_MEMORY:'Memory',
-  UPDATE_RECOMMENDATIONS:'Recommendations',GENERATE_BRIEF:'Brief',SCHEDULE_NEXT_RUN:'Schedule',finish:'Done'}
+const stages={LOAD_CONTEXT:'Reading your profile',REVIEW_GOALS:'Understanding your goal',IDENTIFY_INFORMATION_GAPS:'Noting what I don’t know yet',
+  PLAN_ACTIONS:'Planning the search',SELECT_TOOLS:'Choosing sources',EXECUTE_TOOLS:'Searching official pages',VERIFY_RESULTS:'Checking the evidence',
+  UPDATE_MEMORY:'Updating memory',UPDATE_RECOMMENDATIONS:'Ranking matches',GENERATE_BRIEF:'Writing your brief',SCHEDULE_NEXT_RUN:'Scheduling the next check',finish:'Done'}
 function mode(value=''){
   return value.startsWith('offline')?'Understood with local rules (Bedrock off)':value==='bedrock'?'Understood by Amazon Bedrock':value
 }
@@ -57,7 +57,7 @@ function label(key){
 }
 const chip=text=>text.replace(/^(Country|Institution|Field|Funding|Type|Period): /,'')
 
-export async function workspace({api,add,tab,data,go,refresh}){
+export async function workspace({api,add,tab,data,cover,go,refresh}){
   const id=++revision,root=document.querySelector('#workspace')
   root.replaceChildren()
   const error=add(root,'p','','scError')
@@ -97,10 +97,10 @@ export async function workspace({api,add,tab,data,go,refresh}){
       const l=add(group,'label','')
       add(l,'span',label(key))
       const options={style:['focused','balanced','ambitious'],frequency:['daily','weekly','manual'],
-        language:['English','Russian','Kazakh']}
+        language:['English','Russian','Kazakh'],degree_level:['','bachelor','master','phd']}
       const long=['achievements','instructions','goal','experience','research'].includes(key)
       const el=add(l,options[key]?'select':long?'textarea':'input','')
-      for(const opt of options[key]||[])el.add(new Option(label(opt),opt))
+      for(const opt of options[key]||[])el.add(new Option(opt==='phd'?'PhD':opt?label(opt):'Choose…',opt))
       if(key==='briefing_time')el.type='time'
       el.name=key
       el.value=Array.isArray(values[key])?values[key].join(', '):values[key]??''
@@ -115,7 +115,7 @@ export async function workspace({api,add,tab,data,go,refresh}){
       :k==='graduation'&&!v?null:v.trim()]))
   }
   let profile,first=false
-  function ask(parent,placeholder='Ask Atlas: what should I do this week?'){
+  function ask(parent,placeholder='Ask anything: what should I do this week?'){
     const form=add(parent,'form','','scAsk')
     const input=add(form,'input','')
     input.placeholder=placeholder
@@ -141,99 +141,113 @@ export async function workspace({api,add,tab,data,go,refresh}){
     form.onsubmit=e=>{e.preventDefault();send.click()}
   }
 
-  function welcome(){
+  const examples=['Funded summer research in Switzerland in 2027','A fully funded master’s in Germany','Undergraduate research in Japan, computer vision']
+  function welcome(initial=''){
     page.replaceChildren()
-    const box=add(page,'div','','scGoal scIntro')
+    window.scrollTo(0,0)
+    const box=add(page,'form','','scStart')
+    box.onsubmit=e=>e.preventDefault()
     const hello=add(box,'h1','Hey, I’m Atlas ')
     const cat=add(hello,'img','','scWave')
     Object.assign(cat,{src:'/photos/atlas-cat.webp',alt:'',width:96,height:96})
-    add(box,'p','Tell me where you want to go. I’ll keep looking for programmes, watch deadlines and plan your preparation, even while you’re away.')
-    const row=add(box,'div','','scActions')
-    action(row,'Let’s begin',()=>goalForm(),true)
-    action(row,'Browse programmes',()=>go('Discover'))
-    const how=add(box,'ol','','scHow')
-    for(const [t,d] of [['You describe your goal','In your own words, English, Russian or Kazakh.'],
-      ['Atlas keeps searching','It compares official programme pages with your profile on a schedule.'],
-      ['You decide','Save what fits. Atlas never applies or emails anyone for you.']]){
-      const li=add(how,'li','');add(li,'b',t);add(li,'span',d)
-    }
+    add(box,'p','What are you looking for? Say it like you would to a friend.')
+    const input=add(box,'textarea','')
+    input.setAttribute('aria-label','What are you looking for?')
+    input.maxLength=2000
+    input.rows=2
+    input.placeholder='Funded summer research in Japan in 2027'
+    input.value=initial
+    const ideas=add(box,'div','','scIdeas')
+    for(const text of examples)add(ideas,'button',text,'chipButton').onclick=()=>{input.value=text;submit.click()}
+    const foot=add(box,'div','','scActions')
+    const submit=action(foot,'Find programmes',async()=>{
+      const goal=input.value.trim()
+      if(goal.length<3)throw Error('Write a few words first, or tap an example.')
+      submit.textContent='Reading…'
+      const parsed=await api('scout/interpret-goal','POST',{goal})
+      if(current())confirmGoal(goal,parsed)
+    },true)
+    action(foot,'Just browse',()=>go('Discover'))
+    add(box,'small','Atlas never applies or emails anyone for you.','scFine')
+    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit.click()}}
+    input.focus()
+  }
+  function confirmGoal(goal,parsed){
+    page.replaceChildren()
+    window.scrollTo(0,0)
+    const info={...parsed.profile},c=parsed.criteria
+    const box=add(page,'div','','scStart')
+    add(box,'h1','Got it')
+    const said=add(box,'p','','scUnderstood')
+    const put=(text,strong)=>strong?add(said,'b',strong):said.append(text)
+    put('I’ll look for ')
+    put('',c.kind==='research'?'research programmes':c.kind==='scholarship'?'scholarships':'opportunities')
+    if(c.interests.length){put(' in ');put('',c.interests.join(', '))}
+    if(c.preferred_countries.length){put(' in ');put('',c.preferred_countries.join(' or '))}
+    if(c.period){put(' for ');put('',c.period)}
+    if(c.funding_preference){put(', ');put('',c.funding_preference)}
+    put('.')
+    add(box,'p','Two optional taps so I can check eligibility for you.','scMuted')
+    const level=add(box,'div','','scPick')
+    add(level,'span','You’re studying for')
+    let degree=info.degree_level||profile.degree_level||''
+    const pills=['bachelor','master','phd'].map(v=>{
+      const b=add(level,'button',v==='phd'?'PhD':label(v)+'’s','pill')
+      b.type='button'
+      b.setAttribute('aria-pressed',String(v===degree))
+      b.onclick=()=>{degree=degree===v?'':v;pills.forEach(p=>p.setAttribute('aria-pressed',String(p===b&&degree===v)))}
+      return b
+    })
+    const citizen=add(add(box,'label','','scPick'),'input','')
+    citizen.before(Object.assign(document.createElement('span'),{textContent:'Citizenship'}))
+    citizen.placeholder='Kazakhstan'
+    citizen.value=info.nationality||profile.nationality||''
+    const more=add(box,'details','','scMore')
+    add(more,'summary','Fine-tune the search')
+    const form=add(more,'form','')
+    form.onsubmit=e=>e.preventDefault()
+    const values=formFields(form,criteria,c)
+    const foot=add(box,'div','','scActions')
+    action(foot,'Start searching',async()=>{
+      const picked=values()
+      picked.strict=c.strict
+      picked.tools=picked.kind==='research'?['research']:picked.kind==='scholarship'?['scholarships']:picked.kind!==c.kind?['catalogue']:c.tools
+      const {kind,tools,strict,...prefs}=picked
+      const known=Object.fromEntries(Object.entries({...info,...profile}).filter(([,v])=>v!=null&&v!==''&&v.length!==0))
+      const title=[picked.kind?label(picked.kind):'Opportunities',picked.preferred_countries.join(', '),picked.period].filter(Boolean).join(' · ').slice(0,100)
+      const run=await api('scout/onboard','POST',{profile:{...known,...prefs,degree_level:degree,nationality:citizen.value.trim(),goal},
+        mission:{goal,title,criteria:picked}})
+      page.replaceChildren()
+      const first=add(page,'div','','scFirstRun')
+      header('Searching for you','Reading official pages. About ten seconds.',first)
+      return live(add(first,'div','','scLive'),run.id,()=>go('Today'))
+    },true)
+    action(foot,'Back',()=>welcome(goal))
   }
   function goalForm(mission,initial){
     page.replaceChildren()
     window.scrollTo(0,0)
     const section=add(page,'div','','scGoal')
-    add(section,'h1','What would you love to achieve in the next few years?')
-    add(section,'p','Mention your subject, where you want to go and when. Skip anything you haven’t decided yet.')
+    add(section,'h1',mission?'Edit goal':'New goal')
     const input=add(section,'textarea','')
     input.setAttribute('aria-label','Your goal')
     input.maxLength=2000
-    input.placeholder='I’m a second-year Computer Science student. I want a funded summer research programme in Japan in 2027.'
-    input.value=initial??mission?.goal??profile.goal??''
+    input.placeholder='Funded summer research in Japan in 2027'
+    input.value=initial??mission?.goal??''
     const foot=add(section,'div','','scActions')
-    action(foot,mission?'Review changes':'Continue',async()=>{
+    action(foot,'Continue',async()=>{
       const goal=input.value.trim()
-      if(goal.length<3)throw Error('Describe your goal in a sentence first.')
+      if(goal.length<3)throw Error('Write a few words first.')
       const parsed=mission&&mission.goal===goal?{criteria:mission.criteria,mode:'Saved criteria'}
         :await api('scout/interpret-goal','POST',{goal})
-      if(!current())return
-      if(first){
-        const p={...parsed.profile,...parsed.criteria,...profile,goal}
-        for(const k of ['kind','strict','tools'])delete p[k]
-        return onboarding(0,p,parsed)
-      }
-      review(goal,parsed,mission)
+      if(current())review(goal,parsed,mission)
     },true)
-    action(foot,mission?'Cancel':'Back',()=>mission?go('Atlas'):first?welcome():go('Atlas'))
+    action(foot,'Cancel',()=>go('Atlas'))
     if(!mission){
       const ideas=add(section,'div','','scIdeas')
-      add(ideas,'small','Examples')
-      for(const text of ['Funded summer research in Switzerland in 2027',
-        'A fully funded master’s scholarship in Germany',
-        'Undergraduate research in Japan, computer vision'])
-        add(ideas,'button',text,'chipButton').onclick=()=>{input.value=text;input.focus()}
+      for(const text of examples)add(ideas,'button',text,'chipButton').onclick=()=>{input.value=text;input.focus()}
     }
     input.focus()
-  }
-  async function onboarding(step,p,parsed){
-    page.replaceChildren()
-    window.scrollTo(0,0)
-    const steps=[
-      ['Where are you studying?','Atlas checks study level, citizenship and scores against each programme. Everything here is optional.',
-        ['university','field','degree_level','study_year','graduation','nationality','residence','gpa','gpa_scale','ielts_score','toefl_score','languages']],
-      ['What are you proud of?','Projects, research, competitions or work. Paste a few CV lines if that’s easier. No contact details needed.',
-        ['achievements','links','career']],
-      ['What needs to fit your life?','Atlas uses your weekly time to suggest when to start each document.',
-        ['funding_preference','excluded_countries','visa','format','availability','max_duration','hours_per_week','documents']],
-      ['How should Atlas work for you?','Daily checks run every morning, even when you’re offline. You can pause anytime.',
-        ['style','frequency','language','daily_limit','briefing_time','timezone','reminders','instructions']]
-    ]
-    if(!parsed)parsed=await api('scout/interpret-goal','POST',{goal:p.goal})
-    if(!current())return
-    if(step>=steps.length){
-      const c={...parsed.criteria}
-      for(const k of criteria)if(k in p)c[k]=p[k]
-      return review(p.goal,{...parsed,criteria:c,profile:p},null,true)
-    }
-    const [title,why,keys]=steps[step]
-    const box=add(page,'div','','scStep')
-    const progress=add(box,'div','','scProgress')
-    progress.setAttribute('role','progressbar')
-    progress.setAttribute('aria-label','Step '+(step+1)+' of 4')
-    for(let i=0;i<4;i++)add(progress,'span','',i<=step?'on':'')
-    add(box,'h1',title)
-    add(box,'p',why)
-    const form=add(box,'form','')
-    form.onsubmit=e=>e.preventDefault()
-    const values=formFields(form,keys.filter(k=>step!==0||!p[k]),p)
-    const foot=add(box,'div','','scActions')
-    async function next(save){
-      const profile=save?{...p,...values()}:p
-      await api('profile/draft','PUT',{step:step+1,profile})
-      if(current())onboarding(step+1,profile,parsed)
-    }
-    action(foot,step===3?'Review my profile':'Continue',()=>next(true),true)
-    action(foot,'Skip',()=>next(false))
-    action(foot,'Back',()=>step?onboarding(step-1,p,parsed):goalForm(null,p.goal))
   }
   function understood(info,c){
     const who=[info.study_year?'year '+info.study_year:'',info.field,info.degree_level].filter(Boolean).join(' ')
@@ -245,70 +259,50 @@ export async function workspace({api,add,tab,data,go,refresh}){
     if(info.long_term_goal)lines.push('Longer term: '+info.long_term_goal+'.')
     return lines
   }
-  function review(goal,parsed,mission,setup=false){
+  function review(goal,parsed,mission){
     page.replaceChildren()
     window.scrollTo(0,0)
-    header(setup?'Here’s what I understood':'Check this goal',setup?'Correct anything I got wrong. You can change all of it later.':mode(parsed.mode))
+    header('Check this goal')
     const layout=add(page,'div','','scReview')
     const summary=add(layout,'aside','','scSummary')
     for(const line of understood(parsed.profile||profile,parsed.criteria))add(summary,'p',line)
     add(summary,'blockquote',goal)
-    if(setup)add(summary,'small',mode(parsed.mode))
     const form=add(layout,'form','')
+    form.onsubmit=e=>e.preventDefault()
     const nameField=add(form,'label','')
-    add(nameField,'span','Name this goal')
+    add(nameField,'span','Name')
     const name=add(nameField,'input','')
     name.maxLength=100
     const c=parsed.criteria
     name.value=mission?.title||[c.kind?label(c.kind):'Opportunities',c.preferred_countries.join(', '),c.period].filter(Boolean).join(' · ').slice(0,100)
-    const values=formFields(form,criteria,parsed.criteria)
-    const hard=add(form,'fieldset','')
-    add(hard,'legend','Only show programmes that match exactly on')
+    const values=formFields(form,criteria,c)
+    const more=add(form,'details','','scMore')
+    add(more,'summary','Exact matches only')
+    const hard=add(more,'fieldset','')
     const checks=['country','institution','field','funding','period','type'].map(key=>{
       const l=add(hard,'label',label(key))
       const box=document.createElement('input')
       box.type='checkbox'
       box.value=key
-      box.checked=parsed.criteria.strict.includes(key)
+      box.checked=c.strict.includes(key)
       l.prepend(box)
       return box
     })
-    let personal
-    if(setup){
-      const section=add(form,'details','','scMore')
-      add(section,'summary','Review my profile details')
-      const known=Object.fromEntries(Object.entries(profile).filter(([,v])=>v!=null&&v!==''&&v.length!==0))
-      personal=formFields(section,[...background,...settings],{...parsed.profile,...known})
-    }
     const foot=add(form,'div','','scActions')
-    action(foot,setup?'Start working for me':mission?'Save changes':'Add goal',async()=>{
-      const c=values()
-      c.strict=checks.filter(b=>b.checked).map(b=>b.value)
-      c.tools=parsed.criteria.tools
-      if(c.kind!==parsed.criteria.kind)c.tools=['catalogue']
-      if(c.kind==='research')c.tools=['research']
-      if(c.kind==='scholarship')c.tools=['scholarships']
-      if(setup){
-        const {kind,tools,strict,...prefs}=c
-        const run=await api('scout/onboard','POST',{profile:{...prefs,...personal(),goal},
-            mission:{goal,title:name.value,criteria:c}})
-        page.replaceChildren()
-        const box=add(page,'div','','scFirstRun')
-        header('Atlas is on it','This is the real activity of your first search. It takes a few seconds.',box)
-        return live(add(box,'div','','scLive'),run.id,()=>go('Today'))
-      }
-      await api('scout/missions'+(mission?'/'+mission.id:''),mission?'PATCH':'POST',
-        {goal,title:name.value,criteria:c})
+    action(foot,mission?'Save changes':'Add goal',async()=>{
+      const picked=values()
+      picked.strict=checks.filter(b=>b.checked).map(b=>b.value)
+      picked.tools=picked.kind==='research'?['research']:picked.kind==='scholarship'?['scholarships']:picked.kind!==c.kind?['catalogue']:c.tools
+      await api('scout/missions'+(mission?'/'+mission.id:''),mission?'PATCH':'POST',{goal,title:name.value,criteria:picked})
       if(current())go('Atlas')
     },true)
     action(foot,'Back',()=>goalForm(mission,goal))
-    form.onsubmit=e=>e.preventDefault()
   }
 
   function steps(list,events,from=0){
     for(const event of events.slice(from)){
       const item=add(list,'li','',event.status==='failed'?'failed':'')
-      add(item,'small',stages[event.operation]||label(event.operation||''))
+      add(item,'b',stages[event.operation]||label(event.operation||''))
       add(item,'span',event.message)
     }
   }
@@ -337,15 +331,16 @@ export async function workspace({api,add,tab,data,go,refresh}){
   function finding(parent,f){
     const item=add(parent,'details','','scResult')
     const bar=add(item,'summary','')
-    const meta=add(bar,'small','')
-    meta.textContent=[f.country,status[f.status]||f.status,left(f.deadline)].filter(Boolean).join(' · ')
+    cover(bar,{source_url:f.url,title:f.title,country:f.country,university:f.institution,deadline:f.deadline})
+    const text=add(bar,'div','','scText')
+    const meta=add(text,'small','')
+    meta.textContent=[f.institution,left(f.deadline)].filter(Boolean).join(' · ')
     if(f.unread&&!Object.keys(f.change).length)add(meta,'em','New')
     if(Object.keys(f.change).length)add(meta,'em','Changed')
-    add(bar,'h3',f.title)
-    add(bar,'p',f.institution+(f.funding?' · '+f.funding:' · Funding to confirm'))
-    const tags=add(bar,'div','','scChips')
-    for(const w of f.why)add(tags,'span',chip(w))
-    for(const g of f.preferences)add(tags,'span','Not stated: '+g.replace(/^Check \w+: /,''),'soft')
+    add(text,'h3',f.title)
+    if(f.funding)add(text,'p',f.funding)
+    const tags=add(text,'div','','scChips')
+    for(const w of f.why.slice(0,3))add(tags,'span',chip(w))
     if(Object.keys(f.change).length){
       const box=add(item,'div','','scChange')
       add(box,'h4','What changed')
@@ -358,13 +353,14 @@ export async function workspace({api,add,tab,data,go,refresh}){
     add(body,'h4',verdict[f.eligibility.status]||label(f.eligibility.status))
     for(const text of [...f.eligibility.excluded,...f.eligibility.missing,...f.eligibility.matched])
       add(body,'p',text)
-    if(f.eligibility.unknown.length){
+    const open=[...f.eligibility.unknown,...f.preferences.map(g=>g.replace(/^Check (\w+): /,'$1 not stated: '))]
+    if(open.length){
       const unknown=add(body,'details','')
-      add(unknown,'summary','Conditions to check yourself ('+f.eligibility.unknown.length+')')
-      for(const text of f.eligibility.unknown)add(unknown,'p',text)
+      add(unknown,'summary','Check yourself ('+open.length+')')
+      for(const text of open)add(unknown,'p',text)
     }
     const proof=add(body,'details','')
-    add(proof,'summary','Quotes from the official page · checked '+date(f.checked))
+    add(proof,'summary','Proof from the official page')
     for(const [key,text] of Object.entries(f.evidence)){
       if(text){add(proof,'b',label(key));add(proof,'p',text)}
     }
@@ -392,9 +388,12 @@ export async function workspace({api,add,tab,data,go,refresh}){
     add(l,'span',t.label)
     const urgent=!t.done&&t.slack<=3
     add(row,'small',t.title)
+    if(compact){
+      add(row,'p',t.done?'Done':t.slack<0?(-t.slack)+' days behind':'Start by '+day(t.start),urgent?'urgent':'')
+      return
+    }
     add(row,'p',t.done?'Done':[t.mandatory?'Required':'Suggested','start '+day(t.start),
       t.slack<0?(-t.slack)+' days behind':t.slack+' days spare'].join(' · '),urgent?'urgent':'')
-    if(compact)return
     if(t.excerpt){
       const proof=add(row,'details','')
       add(proof,'summary','Official instructions')
@@ -444,7 +443,7 @@ export async function workspace({api,add,tab,data,go,refresh}){
     if(!current())return
     skeleton.remove()
     if(tab==='Preparation'){
-      action(header('Preparation','Every required document, with a suggested start date based on your weekly time. Change any date.'),'Back to My plan',()=>go('My plan'))
+      action(header('Preparation','Documents to prepare, soonest first.'),'Back to My plan',()=>go('My plan'))
       const list=await api('roadmap')
       if(!list.length)add(page,'p','Save a programme to My plan and its documents appear here.','scEmpty')
       const open=list.filter(t=>!t.done),done=list.filter(t=>t.done)
@@ -458,41 +457,42 @@ export async function workspace({api,add,tab,data,go,refresh}){
       return
     }
     if(tab==='Profile'){
-      header('Profile','Atlas uses this to judge eligibility and explain matches. It is private to you.')
+      header('Profile','Private to you. The more Atlas knows, the sharper the matches.')
       const memory=add(page,'section','','scMemory')
       add(memory,'h2','What Atlas remembers')
-      add(memory,'p','Forget a fact and Atlas drops it from future searches and from the explanations it already wrote.')
-      const facts=Object.entries(saved.memory||{}).filter(([k])=>profile[k]!=null&&profile[k]!=='')
-      if(!facts.length)add(memory,'p','Nothing yet. Finish onboarding or fill in the sections below.','scEmpty')
+      add(memory,'p','Forget anything and Atlas stops using it.')
+      const facts=Object.entries(saved.memory||{}).filter(([k])=>profile[k]!=null&&profile[k]!==''&&profile[k].length!==0&&!settings.includes(k)&&k!=='hours_per_week')
+      if(!facts.length)add(memory,'p','Nothing yet.','scEmpty')
       const grid=add(memory,'div','','scFacts')
       for(const [key,meta] of facts){
         const row=add(grid,'div','','scFact')
         add(row,'small',label(key))
         add(row,'b',Array.isArray(profile[key])?profile[key].join(', '):String(profile[key]))
-        add(row,'span',meta.source+' · '+ago(meta.updated))
-        action(row,'Forget',()=>refresh(()=>api('profile/memory/'+key,'DELETE'),'Atlas forgot '+label(key).toLowerCase()))
+        const b=action(row,'Forget',()=>refresh(()=>api('profile/memory/'+key,'DELETE'),'Atlas forgot '+label(key).toLowerCase()))
+        b.className='link'
+        b.title='From '+meta.source.toLowerCase()+', '+ago(meta.updated)
       }
       const form=add(page,'form','','scProfile')
       form.onsubmit=e=>e.preventDefault()
       const readers=[]
       const defaults={hours_per_week:5,prep_days:7,timezone:'Asia/Almaty',briefing_time:'08:00',frequency:'daily',language:'English',style:'balanced',daily_limit:5,reminders:[30,14,7,3,1]}
       for(const [title,why,keys] of groups){
-        const set=add(form,'fieldset','')
-        add(set,'legend',title)
-        add(set,'p',why)
+        const set=add(form,'details','','scGroup')
+        const filled=keys.filter(k=>profile[k]!=null&&profile[k]!==''&&profile[k].length!==0).length
+        const sum=add(set,'summary',title)
+        add(sum,'small',filled+' of '+keys.length)
+        add(set,'p',why,'scMuted')
         readers.push(formFields(set,keys,{...defaults,...profile}))
       }
       const bar=add(form,'div','','scSave')
-      action(bar,'Save profile',()=>refresh(()=>api('profile','PATCH',Object.assign({},...readers.map(r=>r()))),'Profile saved. Atlas is rechecking your goals.'),true)
-      add(bar,'small','Saving starts a fresh check with the new details.')
+      action(bar,'Save profile',()=>refresh(()=>api('profile','PATCH',Object.assign({},...readers.map(r=>r()))),'Saved. Atlas is rechecking your goals.'),true)
       return
     }
     const today=await api('today')
     if(!current())return
     if(!today.missions.length){
       first=!profile.goal
-      if(first&&saved.draft)return onboarding(saved.draft.step,saved.draft.profile)
-      return first?welcome():goalForm()
+      return first?welcome(saved.draft?.profile?.goal||''):goalForm()
     }
     if(tab==='Today'){
       const fresh=today.unread-today.changed
@@ -501,13 +501,21 @@ export async function workspace({api,add,tab,data,go,refresh}){
       header(greeting(),(parts.filter(Boolean).join(' and ')||'Nothing new since your last visit')+
         (soon?'. Next deadline '+left(soon.deadline).toLowerCase()+'.':'.'))
       agent(page,today)
+      const missing=['degree_level','nationality'].filter(k=>!profile[k])
+      if(missing.length){
+        const nudge=add(page,'form','','scNudge')
+        nudge.onsubmit=e=>e.preventDefault()
+        add(nudge,'p','Tell me '+missing.map(k=>k==='nationality'?'your citizenship':'your study level').join(' and ')+' and I’ll check eligibility for every match.')
+        const read=formFields(nudge,missing,{})
+        action(nudge,'Save',()=>refresh(()=>api('profile','PATCH',read()),'Thanks. Rechecking your matches.'),true)
+      }
       const layout=add(page,'div','','scLayout')
       const feed=add(layout,'div','')
       add(feed,'h2','For you')
       if(today.last?.status==='partial')add(feed,'p','Some sources could not be read in the last check. Confirm dates on the official pages.','scNote')
       if(!today.updates.length){
         const empty=add(feed,'div','','scEmpty')
-        add(empty,'p','You’re up to date. Atlas will add new matches here after its next check.')
+        add(empty,'p','All caught up. New matches land here.')
         action(empty,'See all matches',()=>go('Atlas'))
       }
       today.updates.forEach(f=>finding(feed,f))
@@ -528,9 +536,9 @@ export async function workspace({api,add,tab,data,go,refresh}){
       if(!today.deadlines.length)add(side,'p','No saved deadlines yet.','scEmpty')
       return
     }
-    header('Atlas','Your agent. It checks official programme pages against your goals on a schedule and records everything it does.')
+    header('Atlas','Your goals, matches and everything Atlas did.')
     agent(page,today)
-    ask(page,'Ask Atlas: why did you recommend this, what if I get IELTS 7.5…')
+    ask(page,'Ask anything: what if I get IELTS 7.5?')
     const [runs,results]=await Promise.all([api('scout/runs'),api('scout/findings')])
     if(!current())return
     for(const m of today.missions){
