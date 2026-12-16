@@ -17,7 +17,7 @@ Read `revision` and `down_revision` in every file under `migrations/versions/`. 
 
 ## 2. Change the model first
 
-- Core tables live in `models.py` (compact style: `a=b`, no type hints).
+- Core tables live in `models.py`. Unlike the other root files it is spaced: `name = Column(String, nullable=False)`. Match the lines around your change.
 - `scout_*` tables live in `scout/db.py` (black style). Use its `payload` and `stamp` helpers for JSON and timestamps.
 
 ## 3. Write the revision
@@ -43,8 +43,40 @@ A brand-new table needs nothing here.
 
 ## 5. Apply and test
 
-- `sh start.sh test` (or `docker compose exec web python -m pytest -q`) runs `alembic upgrade head` and the suite against `folio_test`.
-- Check the round trip on `folio_test` only: `alembic downgrade -1` then `alembic upgrade head`. Never run a downgrade against `folio` or any database with real data without the user saying so.
+A new revision is tried on `folio_test` only. Alembic follows `DATABASE_URL` (`migrations/env.py` uses `models.engine`), and in both setups that is `folio`, the real data. The usual start-up paths all run `alembic upgrade head` there first: `sh start.sh`, `sh start.sh test`, and the `web` container every time it starts (`sh setup.sh`, `docker compose up`). Do not use any of them to try a revision that has not passed yet. The pytest suite itself is safe: `test_api.py` points `DATABASE_URL` at `folio_test` and upgrades that database to head.
+
+**Docker** (stack is up). The containers run the code copied into the image at its last build, not the working tree, so build first. `docker compose run` starts a one-off container without the start-up command, so `folio` is not migrated:
+
+```sh
+docker compose build web
+docker compose run --rm -T web python -m pytest -q
+docker compose run --rm -T web sh -c 'export DATABASE_URL="$TEST_DATABASE_URL"
+  [ "$(python -c "from models import engine; print(engine.url.database)")" = folio_test ] || exit 1
+  alembic downgrade -1 && alembic upgrade head'
+```
+
+The rebuilt image is what the next `docker compose up` or `sh setup.sh` starts, and that start applies the revision to `folio`. Leave that step to the user.
+
+**Local** (Postgres.app, with `.localdb` already created by an earlier `sh start.sh`). Same server settings as `start.sh`, but both URLs point at `folio_test`:
+
+```sh
+sh <<'EOF'
+set -eu
+export PATH="$PWD/.folio/bin:/Applications/Postgres.app/Contents/Versions/latest/bin:$PATH"
+export PGDATA="$PWD/.localdb" PGUSER=folio PGPORT=55439
+export PGHOST="$PGDATA"
+export DATABASE_URL=postgresql+psycopg:///folio_test TEST_DATABASE_URL=postgresql+psycopg:///folio_test
+if ! pg_ctl status >/dev/null; then
+  pg_ctl -l "$PGDATA/server.log" -o "-h '' -k '$PGDATA' -p $PGPORT" -w start
+  trap 'pg_ctl -m fast stop' EXIT
+fi
+python -m pytest -q
+alembic downgrade -1
+alembic upgrade head
+EOF
+```
+
+- The round trip (`downgrade -1`, then `upgrade head`) is part of the check, on `folio_test` only. Never run a downgrade against `folio` or any database with real data without the user saying so.
 - If no PostgreSQL is available, say that the revision is unverified instead of claiming it works.
 
 ## 6. Finish

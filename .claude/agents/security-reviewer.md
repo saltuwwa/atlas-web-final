@@ -23,8 +23,8 @@ Check each change against these. They are the claims made in the defence guide, 
    - Another user's resource answers 404, not 403, and the response does not differ in a way that reveals it exists.
    - New endpoints and new background tasks carry the user id through; nothing runs "for everyone" from a request.
 
-3. **The agent's tool boundary** (`scout/agent.py`: `Proposal`, `Action`, `validate`; `scout/tools.py`: `REGISTRY`)
-   - Model output is a proposal. Only `validate` decides what runs: tool must be in `REGISTRY`, permission must be `read`, input must pass the tool's pydantic model, step and tool-call budgets apply.
+3. **The agent's tool boundary** (`scout/agent.py`: `Proposal`, `Action`, `Tool`, `REGISTRY`, `validate`; `scout/tools.py`: the category filters and their own `REGISTRY`)
+   - Model output is a proposal. Only `validate` decides what runs: tool must be in `scout.agent.REGISTRY`, its `permission` must be `read`, input must pass the tool's pydantic model, step and tool-call budgets apply.
    - Pydantic models that parse model output or request bodies forbid extra fields.
    - No tool writes, deletes, sends or fetches arbitrary URLs. Anything that changes a student's data goes through an explicit confirmation from that student.
    - No `eval`, `exec`, shell call, dynamic import or attribute lookup driven by model or page text.

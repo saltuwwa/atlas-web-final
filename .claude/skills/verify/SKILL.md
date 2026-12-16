@@ -12,8 +12,9 @@ Run every test and refresh the recorded evidence in `docs/test-results.txt`. The
 
 Check in this order and use the first that works:
 
-1. **Docker** — `docker compose ps --status running` lists `web`:
-   `docker compose exec -T web python -m pytest -v`
+1. **Docker** — `docker compose ps --status running` lists `db`:
+   `docker compose build web`, then `docker compose run --rm -T web python -m pytest -v`
+   (The running `web` container holds the code copied into the image at its last build, so `docker compose exec web …` would record a run of old code. Building and using a one-off container tests the working tree without restarting the app or migrating `folio`. If the build fails, treat it as a failed run. The new image is what the next `docker compose up` starts.)
 2. **Local** — `/Applications/Postgres.app` exists:
    `PYTEST_ADDOPTS=-vv sh start.sh test`
    (`start.sh` starts PostgreSQL, migrates and passes `-q`; `-vv` nets out to `-v` output.)
@@ -43,7 +44,7 @@ test_api.py::test_register PASSED
 
 - UTC time: `date -u +%Y-%m-%dT%H:%MZ`
 - Versions come from the environment that ran the tests, not from the old file:
-  - Docker: `docker compose exec -T web python --version` and `docker compose exec -T db psql -U postgres -Atc 'show server_version'`
+  - Docker: `docker compose run --rm -T web python --version` and `docker compose exec -T db psql -U postgres -Atc 'show server_version'`
   - Local: `.folio/bin/python --version` and `/Applications/Postgres.app/Contents/Versions/latest/bin/postgres --version`
 - Drop pytest's session header, warnings and blank lines. Keep the final summary line as pytest printed it.
 
