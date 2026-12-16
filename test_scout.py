@@ -148,6 +148,48 @@ def test_untrusted(provider):
 
 
 @pytest.fixture
+def gateway(monkeypatch, provider):
+    import httpx
+
+    monkeypatch.setenv("SCOUT_LLM_PROVIDER", "gateway")
+    monkeypatch.setenv("SCOUT_GATEWAY_MODEL", "test/" + uuid4().hex)
+    monkeypatch.setenv("VERCEL_OIDC_TOKEN", "oidc-test")
+    monkeypatch.delenv("AI_GATEWAY_API_KEY", raising=False)
+    post = Mock()
+    monkeypatch.setattr(httpx, "post", post)
+    return post
+
+
+def test_gateway_transport(gateway, provider):
+    reply = '```json\n{"criteria":{"kind":"research","preferred_countries":["Japan"]},"profile":{}}\n```'
+    gateway.return_value = Mock(
+        status_code=200,
+        raise_for_status=lambda: None,
+        json=lambda: {
+            "choices": [{"message": {"content": reply}}],
+            "usage": {"prompt_tokens": 40, "completion_tokens": 12},
+        },
+    )
+    data, mode = Bedrock().interpret_goal("Funded research in Japan")
+    assert mode == "gateway" and data.criteria.preferred_countries == ["Japan"]
+    sent = gateway.call_args.kwargs
+    assert sent["headers"]["Authorization"] == "Bearer oidc-test"
+    assert sent["json"]["messages"][1]["content"] == "Funded research in Japan"
+    provider.assert_not_called()
+
+
+def test_gateway_without_token_or_network(gateway, monkeypatch):
+    monkeypatch.delenv("VERCEL_OIDC_TOKEN")
+    data, mode = Bedrock().interpret_goal("Research in Japan")
+    assert mode == "offline: no gateway credentials" and data.criteria.kind == "research"
+    gateway.assert_not_called()
+    monkeypatch.setenv("VERCEL_OIDC_TOKEN", "oidc-test")
+    gateway.side_effect = TimeoutError()
+    data, mode = Bedrock().interpret_goal("Research in Japan, second try")
+    assert mode.startswith("offline") and data.criteria.kind == "research"
+
+
+@pytest.fixture
 def mission(monkeypatch):
     monkeypatch.setenv("SCOUT_LLM_ENABLED", "false")
     h, credentials = account()
@@ -402,7 +444,7 @@ def test_lifecycle_and_planner(mission, provider, monkeypatch):
     execute(run_id)
     run = client.get(f"/api/scout/runs/{run_id}", headers=h).json()
     assert run["status"] in ("completed", "partial"), run["events"]
-    assert run["brief"]["planner"] == "Bedrock"
+    assert run["brief"]["planner"] == "Amazon Bedrock"
     assert run["brief"]["refused"] == [dict(tool="submit_application", reason="unknown tool")]
     assert [t["tool"] for t in run["brief"]["tools"]] == [
         "search_opportunity_catalogue",

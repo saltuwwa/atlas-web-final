@@ -50,7 +50,8 @@ const stages={LOAD_CONTEXT:'Reading your profile',REVIEW_GOALS:'Understanding yo
   PLAN_ACTIONS:'Planning the search',SELECT_TOOLS:'Choosing sources',EXECUTE_TOOLS:'Searching official pages',VERIFY_RESULTS:'Checking the evidence',
   UPDATE_MEMORY:'Updating memory',UPDATE_RECOMMENDATIONS:'Ranking matches',GENERATE_BRIEF:'Writing your brief',SCHEDULE_NEXT_RUN:'Scheduling the next check',finish:'Done'}
 function mode(value=''){
-  return value.startsWith('offline')?'Understood with local rules (Bedrock off)':value==='bedrock'?'Understood by Amazon Bedrock':value
+  if(value.startsWith('offline'))return 'Understood with local rules (AI off)'
+  return {bedrock:'Understood by Amazon Bedrock',gateway:'Understood by Claude via Vercel AI Gateway'}[value.replace(' cache','')]||value
 }
 function label(key){
   return labels[key]||key.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
