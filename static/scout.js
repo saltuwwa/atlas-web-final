@@ -12,6 +12,9 @@ const labels={preferred_countries:'Countries',institutions:'Target universities'
   field:'Major',nationality:'Citizenship',degree_level:'Current degree',graduation:'Expected graduation',
   ielts_score:'IELTS',toefl_score:'TOEFL',gpa:'GPA',gpa_scale:'GPA scale',documents:'Existing documents',
   period:'Target period',hours_per_week:'Preparation hours / week'}
+function mode(value=''){
+  return value.startsWith('offline')?'Read with local rules · Bedrock not used ('+(value.split(': ')[1]||'disabled')+')':value==='bedrock'?'Read by Amazon Bedrock':value
+}
 function label(key){
   return labels[key]||key.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
 }
@@ -78,7 +81,7 @@ export async function workspace({api,add,tab,data,go,refresh}){
     const send=action(form,'Ask Atlas',async()=>{
       const r=await api('scout/ask','POST',{goal:input.value})
       answer.replaceChildren()
-      add(answer,'small',r.mode)
+      add(answer,'small',mode(r.mode))
       add(answer,'p',r.text)
       for(const f of r.links){
         const row=add(answer,'p',f.title+' · '+date(f.checked)+' · ')
@@ -138,7 +141,7 @@ export async function workspace({api,add,tab,data,go,refresh}){
 
   function review(goal,parsed,mission,setup=false){
     page.replaceChildren()
-    header('Check your mission',parsed.mode+' · Edit anything Atlas missed before saving.')
+    header('Check your mission',mode(parsed.mode)+' · Edit anything Atlas missed before saving.')
     if(setup){
       const info=parsed.profile
       add(page,'p',[info.field,info.university,info.long_term_goal].filter(Boolean).join(' · '))

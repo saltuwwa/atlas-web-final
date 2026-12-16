@@ -301,9 +301,11 @@ def research(db, run_id):
         )
     }
     # UPDATE_RECOMMENDATIONS
+    retired = 0
     for oid in ws.stale.intersection(previous):
-        if oid not in ws.found:
+        if oid not in ws.found and previous[oid].relevant:
             previous[oid].relevant = False
+            retired += 1
     for oid, item in ws.found.items():
         old = previous.get(oid)
         if not old:
@@ -326,7 +328,12 @@ def research(db, run_id):
     run.events = [
         *run.events,
         _event(f"Stored {len(new)} new and {len(changes)} changed recommendations", "UPDATE_MEMORY"),
-        _event("Retired recommendations that no longer match", "UPDATE_RECOMMENDATIONS"),
+        _event(
+            f"Retired {retired} recommendations that no longer match your goal"
+            if retired
+            else "All earlier recommendations still match your goal",
+            "UPDATE_RECOMMENDATIONS",
+        ),
     ]
 
     # GENERATE_BRIEF: built only from stored, source-linked records.
@@ -375,7 +382,7 @@ def _event(message, operation):
 def _describe(result):
     data = result.model_dump()
     if "items" in data:
-        return f"{len(data['items'])} items"
-    return ", ".join(
-        f"{k} {len(v) if isinstance(v, list) else v}" for k, v in data.items()
-    )
+        return f"{len(data['items'])} found"
+    if "candidates" in data:
+        return f"{data['candidates']} candidates from the shared catalogue"
+    return f"{data['matched']} match your goal, {data['rejected']} records refused"
