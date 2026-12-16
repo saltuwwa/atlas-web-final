@@ -1,0 +1,50 @@
+#workspace{max-width:1210px;margin:auto;padding:clamp(24px,5vw,70px) var(--pad) 100px}
+#workspace :is(p,small){color:var(--muted,#505c70);line-height:1.6}
+#workspace p{margin:8px 0}
+#workspace small{display:block;font-size:14px}
+#workspace button{border-radius:6px;transition:transform .14s,background .18s}
+#workspace button:active{transform:scale(.98)}
+#workspace a{color:var(--blue);text-underline-offset:4px}
+#workspace summary{cursor:pointer;padding-block:14px}
+#workspace summary:hover{color:var(--blue)}
+.scHead,.scActions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.scHead{margin-bottom:34px}
+.scActions{justify-content:flex-start;margin:20px 0}
+.scLayout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(275px,1fr);gap:6vw;padding-block:32px;border-top:var(--line)}
+.scLayout h2{margin-bottom:18px}
+.scLayout>div:last-child{border-left:var(--line);padding-left:3vw}
+.scLog,.scTask{font-size:14px}
+.scLog details,.scTask,.scResult{border-top:var(--line)}
+.scTask{padding:18px 0}
+.scTask input{margin:0 10px 0 0;accent-color:var(--blue)}
+.scTask label{display:block;margin-block:8px;font-size:16px}
+.scTask input[type=date]{color:inherit;background:transparent;border:var(--line);padding:6px}
+.scResult>summary{list-style:none;position:relative;padding-right:32px}
+.scResult>summary:after{content:'+';position:absolute;right:4px;top:16px;font-size:24px}
+.scResult[open]>summary:after{content:'−'}
+.scResult h3{margin:6px 0}
+.scResult b{color:var(--blue);font-size:14px}
+.scBody{background:var(--panel,#f4f7fb);padding:20px;margin-bottom:22px;border-radius:8px}
+.scGoal{max-width:740px;margin:10svh auto}
+.scGoal h1{font-size:clamp(40px,5.7vw,80px);line-height:1.03;font-weight:600;max-width:14em}
+#workspace .scGoal p{margin:22px 0;font-size:18px}
+.scGoal textarea{min-height:165px;border-radius:10px;padding:18px;font-size:18px;line-height:1.55;resize:vertical;background:var(--panel,white)}
+.scFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:22px 0}
+.scFields label,#workspace fieldset label{margin:0}
+#workspace fieldset{display:flex;gap:16px;flex-wrap:wrap;border:var(--line);padding:18px}
+#workspace fieldset input{display:inline;width:auto;margin-right:7px}
+#workspace .scError:not(:empty){position:sticky;top:8px;z-index:2;padding:12px;background:#ffe6df;color:#83200b}
+@media(max-width:1040px){
+ header{height:auto;flex-wrap:wrap;padding-top:12px;gap:10px}
+ nav{order:3;width:100%;height:46px;gap:18px;overflow-x:auto}
+ nav button{white-space:nowrap;flex:none}
+ .scFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:740px){
+ .scFields,.scLayout{grid-template-columns:minmax(0,1fr)}
+ .scLayout>div:last-child{padding:20px 0 0;border:0;border-top:var(--line)}
+ .scGoal{margin:6svh auto}
+ .scActions{gap:8px}
+ #workspace button{padding:10px 14px}
+}
+#workspace form{max-width:none;padding:0}

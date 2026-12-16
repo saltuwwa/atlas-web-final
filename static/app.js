@@ -1,4 +1,5 @@
 import {photos} from './photos/catalog.js'
+import {workspace} from './scout.js'
 const $=s=>document.querySelector(s)
 const auth=$('#auth'), editor=$('#editor'), cards=$('#cards'), notice=$('#notice')
 let token=sessionStorage.token, data, editing, busy=false, timer
@@ -241,7 +242,7 @@ editor.onsubmit=e=>{
     editor.hidden=true
   },'Opportunity saved')
 }
-let selected, tab='Discover', query='', when='upcoming', school=''
+let selected, tab='Today', query='', when='upcoming', school=''
 const filters=$('#filters'), dialog=$('#filters').closest('dialog')
 $('#close').onclick=()=>dialog.close()
 filters.onsubmit=e=>{
@@ -456,10 +457,15 @@ function render(){
   account.textContent=data.username
   button(account,'Sign out',logout,true)
   nav.replaceChildren()
-  for(const title of admin?['Discover','Updates']:['Discover','My plan','Updates']){
+  if(admin && tab==='Today')tab='Discover'
+  for(const title of admin?['Discover','Updates']:['Today','Discover','My plan','Scout','Profile','Updates']){
     const el=add(nav,'button',title,tab===title?'active':'')
     el.onclick=()=>{tab=title;editor.hidden=true;query='';school='';when=title==='Discover'?'upcoming':'all';render()}
   }
+  const personal=['Today','Scout','Profile'].includes(tab)
+  $('#board').hidden=personal
+  $('#workspace').hidden=!personal
+  if(personal)return workspace({api,add,tab,data,go:title=>{tab=title;render()},refresh:run})
   const updates=tab==='Updates', plan=tab==='My plan'
   $('#heading').textContent=updates?'Updates':plan?'My plan':admin?'Manage programs':'Find a program'
   filters.elements.when.value=when
