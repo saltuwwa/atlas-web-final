@@ -238,7 +238,7 @@ def research(db, run_id):
     if proposal is None:
         proposal, mode = agent.rules(ws, missing), "Local rules (" + mode + ")"
     else:
-        mode = "Bedrock"
+        mode = {"bedrock": "Amazon Bedrock", "gateway": "Claude via Vercel AI Gateway"}.get(mode, mode)
     if not record(
         db, run_id, f"Planned {len(proposal.actions)} actions · {mode}", "PLAN_ACTIONS"
     ):

@@ -11,7 +11,7 @@ from .domain import Data, Student, Goal, MissionInput, eligibility, now, schedul
 from .engine import claim, execute, finish, roadmap
 from .context import build, profile, remember
 from .provider import Bedrock
-from .mentor import answer
+from .mentor import answer, plan as next_steps
 from .sources import approved
 
 router = APIRouter(prefix="/api")
@@ -309,6 +309,20 @@ def decide(mid: int, oid: int, data: Decision, uid=ME, db=DB):
     commit(db)
 
 
+@router.post("/opportunities/{oid}/verify")
+def verify(oid: int, uid=ME, db=DB):
+    """Re-read the official page now and report what still matches."""
+    from .verify import check
+
+    o = require(db.get(Opportunity, oid, with_for_update=True))
+    try:
+        result = check(db, o)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    commit(db)
+    return result
+
+
 @router.get("/opportunities/{oid}/eligibility")
 def assess(oid: int, uid=ME, db=DB):
     o = require(db.get(Opportunity, oid))
@@ -352,12 +366,20 @@ def dismiss_optional(aid:int,uid=ME,db=DB):
     save_settings(db,uid,dismissed_tasks=sorted(dismissed))
 
 
+def live(f):
+    """A recommendation only while the official page has not closed it."""
+    return f.get("status") not in ("closed", "expired") and str(f["deadline"])[:10] >= now().date().isoformat()
+
+
 @router.get("/today")
 @router.get("/scout/brief")
 def today(uid=ME, db=DB):
     ctx = build(db, uid, "brief")
     person = ctx["student"]
-    pending = [f for f in findings(uid, db) if f["unread"] and not f["ignored"]]
+    pending = [
+        f for f in findings(uid, db)
+        if f["unread"] and not f["ignored"] and live(f)
+    ]
     pending.sort(key=lambda f: (not f["change"], -len(f["why"]), f["deadline"]))
     seen = {}
     for finding in pending:
@@ -374,10 +396,12 @@ def today(uid=ME, db=DB):
         if o.deadline >= now().date()
     ]
     latest = db.scalar(history(uid).where(Run.status.in_(["completed", "partial"])))
+    tasks = roadmap(db, uid, ctx)
     return dict(
         last=latest,
+        brief=next_steps(db, uid, ctx, tasks),
         updates=pending[: person.daily_limit],
-        tasks=roadmap(db, uid, ctx),
+        tasks=tasks,
         unread=len(pending),
         changed=sum(bool(f["change"]) for f in pending),
         deadlines=deadlines,
