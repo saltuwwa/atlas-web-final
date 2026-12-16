@@ -314,3 +314,8 @@ header .themeSwitch:hover,#intro .top .themeSwitch:hover{background:#ffffff32;bo
 article .cover{aspect-ratio:2.45;border-radius:10px;animation:appear .28s ease}
 .program .cover{width:27%;flex:none;aspect-ratio:1.2;border-radius:5px}
 @media(max-width:900px){.program .cover{max-width:110px}}
+
+#submitAuth.busy{display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:progress}
+#submitAuth.busy:before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid #ffffff66;border-top-color:#fff;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#submitAuth.busy:before{animation-duration:2s}}

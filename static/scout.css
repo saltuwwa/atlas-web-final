@@ -229,7 +229,11 @@
 /* Today: greeting on the left, Atlas' plan on the right */
 .scHero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(24px,4vw,56px);align-items:start;margin-bottom:12px}
 .scHi{padding-top:6px}
-.scAvatar{display:block;width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--soft);margin-bottom:18px}
+.scHello{display:flex;align-items:center;gap:16px}
+.scAvatar{flex:none;width:clamp(84px,9vw,120px);height:auto;border-radius:16px;mix-blend-mode:multiply;animation:scHeart 2.8s var(--ease) infinite}
+[data-theme=dark] .scAvatar{mix-blend-mode:normal;background:#fff}
+@keyframes scHeart{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.scAvatar{animation:none}}
 .scHi h1{margin:0;font-size:clamp(30px,4vw,44px);letter-spacing:-.02em;line-height:1.08}
 #workspace .scLead{font-size:17px;margin:12px 0 22px;max-width:42ch}
 .scHi .scAgent{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:0;border:0;background:none}
