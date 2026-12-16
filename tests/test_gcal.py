@@ -148,12 +148,12 @@ def test_google_off(monkeypatch,tmp_path):
     assert client.get("/api/config").json()=={"google":True}
 
 def test_google_signin(google):
-    who=person(email="Aigerim.S+uni@gmail.com")
+    who=person(email="Aigerim.S+uni@gmail.com",name="Aigerim  Seitkali")
     where=signin(google,who)
     assert where.startswith("/#token=")
     h={"Authorization":"Bearer "+where.split("=",1)[1]}
     mine=client.get("/api/planner",headers=h).json()
-    assert mine["role"]=="student" and mine["username"].startswith("aigerim.suni")
+    assert mine["role"]=="student" and mine["username"].startswith("aigerim.suni") and mine["name"]=="Aigerim Seitkali"
     # The same Google account is the same student, even after its email changes.
     again=signin(google,dict(who,email="renamed@gmail.com"))
     assert me({"Authorization":"Bearer "+again.split("=",1)[1]})==me(h)
@@ -163,6 +163,12 @@ def test_google_signin(google):
     assert name!=mine["username"] and name.startswith("aigerim.suni")
     with Session(engine) as db:
         assert db.get(User,me(h)).email=="renamed@gmail.com"
+    # Google sends the current name at each sign-in; a sign-in without one keeps the stored name.
+    signin(google,dict(who,name="Aigerim Seitkali-Nurlan"))
+    assert client.get("/api/planner",headers=h).json()["name"]=="Aigerim Seitkali-Nurlan"
+    signin(google,{k:v for k,v in who.items() if k!="name"})
+    assert client.get("/api/planner",headers=h).json()["name"]=="Aigerim Seitkali-Nurlan"
+    assert client.get("/api/planner",headers=account()[0]).json()["name"] is None
     for password in ("testing123","x"*64):
         assert client.post("/api/login",json=dict(username=mine["username"],password=password)).status_code==401
 

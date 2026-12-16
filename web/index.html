@@ -5,9 +5,13 @@
 try {
   document.documentElement.dataset.theme=localStorage.getItem('atlas.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
 } catch {}
+try {
+  // A signed-in reload, or the return from Google sign-in, shows a skeleton instead of flashing the landing page.
+  if(sessionStorage.token||(/[#&]token=/.test(location.hash)&&sessionStorage.getItem('atlas.googleLogin')))document.documentElement.dataset.session=''
+} catch {}
 </script>
 <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet"  href="/style.css?v=atlas6">
+<link rel="stylesheet"  href="/style.css?v=atlas7">
 <dialog id="access" aria-labelledby="accessTitle">
 <button id="dismiss" aria-label="Close">×</button><h2 id="accessTitle">Sign in</h2>
 <form id="auth">
@@ -65,7 +69,8 @@ try {
 <button>Save opportunity</button> <button type="button" class="light" id="cancel">Cancel</button></form>
 <div id="cards"></div></section>
 <section id="workspace" hidden></section>
-<link rel="stylesheet" href="/scout.css?v=atlas6">
-<link rel="stylesheet" href="/calendar.css?v=atlas6">
+<link rel="stylesheet" href="/scout.css?v=atlas7">
+<div id="booting" class="scSkeleton" aria-busy="true" aria-label="Loading your plan"><span></span><span></span><span></span><span></span></div>
+<link rel="stylesheet" href="/calendar.css?v=atlas7">
 <div role="status" id="notice"></div>
-</main><script type="module" src="/app.js?v=atlas6"></script></html>
+</main><script type="module" src="/app.js?v=atlas7"></script></html>

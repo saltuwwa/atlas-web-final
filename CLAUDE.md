@@ -67,7 +67,7 @@ Match the file you are editing. Do not convert one style into the other.
 
 ## Migrations
 
-- Revisions in `db/migrations/versions/` are frozen once committed (a hook blocks edits). Add a new revision; the chain is `001 → 002 → 003 → scout01 → google01`.
+- Revisions in `db/migrations/versions/` are frozen once committed (a hook blocks edits). Add a new revision; the chain is `001 → 002 → 003 → scout01 → google01 → name01`.
 - `db/preview.py` builds SQLite with `create_all` plus hand-written `ALTER TABLE` patches in `prepare_preview()`. A new column or index on an existing table must be added there too.
 - `sh deploy/start.sh`, `sh deploy/start.sh test` and every start of the `web` container run `alembic upgrade head` on `folio`. Try a new revision on `folio_test` first, without them.
 - The whole routine is in `.claude/skills/new-migration/SKILL.md`. Only the user can start it as `/new-migration`; when a schema change comes up without it, read that file and follow it.

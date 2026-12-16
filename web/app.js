@@ -67,6 +67,7 @@ async function run(action,message=''){
     if(access.open)$('#feedback').textContent=e.message
     else notice.textContent=e.message+' · Refresh to reload.'
     if(data)render()
+    else delete document.documentElement.dataset.session
   }finally{
     auth.inert=false;busy=false;$('main').inert=false
     if(submitAuth.classList.contains('busy')){submitAuth.textContent=label;submitAuth.classList.remove('busy');submitAuth.removeAttribute('aria-busy')}
@@ -489,6 +490,7 @@ function renderBoard(list){
   }
 }
 function render(){
+  delete document.documentElement.dataset.session
   $('#intro').hidden=true
   scheduleSlide()
   $('header').hidden=false
