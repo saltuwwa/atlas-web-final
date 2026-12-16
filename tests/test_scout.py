@@ -510,3 +510,35 @@ def test_live_check_detects_closed_page(mission):
         assert o.discovery["source"]["availability"] == "closed"
     assert not client.get("/api/today", headers=h).json()["updates"]
     engine.dispose()
+
+
+def test_professor_search_keeps_senior_researchers_at_the_university():
+    import httpx
+    from scout import professors
+
+    def reply(request):
+        path, q = request.url.path, dict(request.url.params)
+        if path == "/institutions":
+            return httpx.Response(200, json={"results": [{"id": "https://openalex.org/I1", "display_name": "ETH Zurich"}]})
+        if path == "/works" and "group_by" in q:
+            assert "title_and_abstract.search:computer vision" in q["filter"]
+            return httpx.Response(200, json={"group_by": [
+                {"key": "https://openalex.org/A1", "count": 9},
+                {"key": "https://openalex.org/A2", "count": 5},
+                {"key": "https://openalex.org/A3", "count": 4}]})
+        if path == "/authors":
+            here = [{"id": "https://openalex.org/I1"}]
+            return httpx.Response(200, json={"results": [
+                {"id": "https://openalex.org/A1", "display_name": "Prof One", "summary_stats": {"h_index": 40}, "last_known_institutions": here},
+                {"id": "https://openalex.org/A2", "display_name": "PhD Student", "summary_stats": {"h_index": 3}, "last_known_institutions": here},
+                {"id": "https://openalex.org/A3", "display_name": "Moved Away", "summary_stats": {"h_index": 30},
+                 "last_known_institutions": [{"id": "https://openalex.org/I9"}]}]})
+        return httpx.Response(200, json={"results": [{"id": "W1", "title": "Seeing things", "publication_year": 2026,
+                                                      "doi": "https://doi.org/10.1/x",
+                                                      "authorships": [{"author": {"id": "https://openalex.org/A1"}}]}]})
+
+    with httpx.Client(transport=httpx.MockTransport(reply)) as fake:
+        r = professors.search("ETH Zurich", "computer, vision", client=fake)
+    assert [p["name"] for p in r["people"]] == ["Prof One"]
+    assert r["people"][0]["papers"][0]["title"] == "Seeing things"
+    assert r["people"][0]["matched"] == 9

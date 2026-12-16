@@ -176,6 +176,86 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
     for(const q of questions)add(ideas,'button',q,'chipButton').onclick=()=>{input.value=q;send.click()}
   }
 
+  function lastName(name){return name.split(' ').filter(w=>!/^[A-Z]\.?$/.test(w)).pop()||name}
+  function draft(person,paper,topic,programme){
+    const p=profile,year=p.study_year?p.study_year+(['st','nd','rd'][p.study_year-1]||'th')+'-year ':''
+    const level={bachelor:'bachelor’s',master:'master’s',phd:'PhD'}[p.degree_level]||'[bachelor’s/master’s]'
+    const lines=[
+      'Subject: Prospective research student interested in '+topic,
+      '',
+      'Dear Professor '+lastName(person.name)+',',
+      '',
+      'My name is '+data.username+', and I am a '+year+level+' student in '+(p.field||'[your major]')+' at '+(p.university||'[your university]')+'.'+
+        (paper?' I recently read your paper “'+paper.title+'”'+(paper.year?' ('+paper.year+')':'')+', and [one sentence, in your own words, on what you found interesting and why].':''),
+      '',
+      'I am very interested in '+topic+(programme?' and I am applying to '+programme:'')+'. Would there be a possibility to work in your group'+(p.period?' in '+p.period:'')+'?',
+    ]
+    const background=[p.research,p.achievements].filter(Boolean).join(' ')
+    if(background)lines.push('','A little about me: '+background)
+    lines.push('','I have attached my CV and transcript. Thank you very much for your time.','','Best regards,',data.username)
+    return lines.join('\n')
+  }
+  async function professors(){
+    const pre=JSON.parse(sessionStorage.getItem('atlas.prof')||'null')
+    sessionStorage.removeItem('atlas.prof')
+    header('Professors','People at your target universities who actively publish on what you want to do. Real recent papers, so your first email can be specific.')
+    const form=add(page,'form','','scProfSearch')
+    const uni=add(add(form,'label','University'),'input','')
+    const topic=add(add(form,'label','Research topic'),'input','')
+    uni.placeholder='ETH Zurich';topic.placeholder='computer vision'
+    uni.value=pre?.institution||profile.institutions?.[0]||''
+    topic.value=(profile.interests||[])[0]||profile.field||''
+    const find=action(form,'Find professors',()=>run(),true)
+    form.onsubmit=e=>{e.preventDefault();find.click()}
+    const ideas=add(page,'div','','scIdeas scQuestions')
+    const results=add(page,'div','','scProfs')
+    const unis=[...new Set([...(profile.institutions||[]),...(await api('scout/findings').catch(()=>[])).map(f=>f.institution)].filter(Boolean))].slice(0,6)
+    if(!current())return
+    for(const u of unis)add(ideas,'button',u,'chipButton').onclick=()=>{uni.value=u;find.click()}
+    async function run(){
+      if(!uni.value.trim()||!topic.value.trim())throw Error('Add a university and a topic.')
+      results.replaceChildren()
+      const wait=add(results,'p','Reading recent papers at '+uni.value.trim()+'…','scWaiting')
+      const r=await api('scout/professors?'+new URLSearchParams({institution:uni.value.trim(),topic:topic.value.trim()}))
+      if(!current())return
+      wait.remove()
+      const head=add(results,'p','','scProfHead')
+      head.textContent=r.people.length?r.people.length+' researchers at '+r.institution+' published on “'+r.topic+'” since '+r.since.slice(0,4)+'. Most active first.'
+        :'No senior researchers at '+r.institution+' published on “'+r.topic+'” recently. Try a broader topic.'
+      for(const person of r.people){
+        const card=add(results,'div','','scProf')
+        const top=add(card,'div','','scProfTop')
+        const who=add(top,'div','')
+        add(who,'h3',person.name)
+        add(who,'small',person.matched+(person.matched===1?' paper':' papers')+' on this topic · h-index '+person.h_index)
+        const links=add(top,'div','','scProfLinks')
+        link(links,person.profile,'Publications ↗')
+        if(person.orcid)link(links,person.orcid,'ORCID ↗')
+        if(person.topics.length){const tags=add(card,'div','','scChips');for(const t of person.topics)add(tags,'span',t)}
+        if(person.papers.length){
+          add(card,'h4','Recent on '+r.topic)
+          const ul=add(card,'ul','','scPapers')
+          for(const paper of person.papers){const li=add(ul,'li','');link(li,paper.url,paper.title);if(paper.year)add(li,'small',' '+paper.year)}
+        }
+        const row=add(card,'div','','scActions')
+        const box=add(card,'div','','scDraft')
+        action(row,'Write a first email',()=>{
+          box.replaceChildren()
+          const text=add(box,'textarea','')
+          text.value=draft(person,person.papers[0],r.topic,pre?.programme)
+          text.rows=14
+          text.setAttribute('aria-label','Email draft to '+person.name)
+          const bar=add(box,'div','','scActions')
+          const copy=action(bar,'Copy',async()=>{await navigator.clipboard.writeText(text.value);copy.textContent='Copied'},true)
+          link(bar,'https://www.google.com/search?q='+encodeURIComponent(person.name+' '+r.institution+' email'),'Find their email ↗')
+          add(box,'small','Atlas never emails anyone for you. Replace the [brackets] with your own words: professors notice a specific sentence.','scFine')
+          text.focus()
+        },true)
+      }
+    }
+    if(uni.value&&topic.value)find.click()
+  }
+
   const examples=['Funded summer research in Switzerland in 2027','A fully funded master’s in Germany','Undergraduate research in Japan, computer vision']
   function welcome(initial=''){
     page.replaceChildren()
@@ -433,6 +513,10 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
       await decide(false)
     },'Saved to your plan'),true)
     action(actions,f.ignored?'Show again':'Not interested',async()=>{await decide(!f.ignored);go(tab)})
+    if(f.institution)action(actions,'Professors here',()=>{
+      sessionStorage.setItem('atlas.prof',JSON.stringify({institution:f.institution,programme:f.title}))
+      go('Professors')
+    })
     link(actions,f.url)
     item.ontoggle=()=>{
       if(item.open&&f.unread)decide(false).catch(()=>{})
@@ -518,6 +602,10 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
         add(fold,'summary','Done ('+done.length+')')
         done.forEach(t=>task(fold,t))
       }
+      return
+    }
+    if(tab==='Professors'){
+      professors()
       return
     }
     if(tab==='Profile'){

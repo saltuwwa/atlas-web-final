@@ -499,11 +499,11 @@ function render(){
   button(account,'Sign out',logout,true)
   nav.replaceChildren()
   if(admin && tab==='Today')tab='Discover'
-  for(const title of admin?['Discover','Updates']:['Today','Discover','My plan','Calendar','Atlas','Profile']){
+  for(const title of admin?['Discover','Updates']:['Today','Discover','My plan','Calendar','Professors','Atlas','Profile']){
     const el=add(nav,'button',title,tab===title?'active':'')
     el.onclick=()=>{tab=title;editor.hidden=true;query='';school='';when=title==='Discover'?'upcoming':'all';render()}
   }
-  const personal=['Today','Calendar','Atlas','Profile','Preparation'].includes(tab)
+  const personal=['Today','Calendar','Atlas','Profile','Preparation','Professors'].includes(tab)
   $('#board').hidden=personal
   $('#workspace').hidden=!personal
   if(tab==='Calendar'){
