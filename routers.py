@@ -1,10 +1,9 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from argon2.exceptions import VerifyMismatchError
 from sqlalchemy import select
 from models import User, Opportunity, Application, Completed, Item, database
-from schemas import BoardMove, Credentials, Listing, Change
-from services import current, hasher, token, check, commit, update, items
+from schemas import BoardMove, Credentials, Listing, Change, PasswordChange
+from services import current, hasher, token, check, commit, update, items, verify
 
 router=APIRouter(prefix="/api")
 DB=Depends(database)
@@ -19,19 +18,30 @@ def register(data:Credentials,db=DB):
 
 @router.post("/login")
 def login(data:Credentials,db=DB):
-    user=db.scalar(select(User).filter_by(username=data.username.lower()))
-    try:
-        if user and hasher.verify(user.digest,data.password):
-            return token(user)
-    except VerifyMismatchError:
-        pass
-    raise HTTPException(401,"Incorrect username or password")
+    name=data.username.lower()
+    user=db.scalar(select(User).filter_by(username=name))
+    if not verify(db,name,user,data.password):
+        raise HTTPException(401,"Incorrect username or password")
+    commit(db)
+    return token(user)
+
+@router.put("/account/password")
+def change_password(data:PasswordChange,user=ME,db=DB):
+    # Same lockout as login, so a stolen token cannot brute-force the password.
+    # 400, not 401: the session itself is valid and the client must not sign out.
+    if not verify(db,user.username,user,data.current):
+        raise HTTPException(400,"Current password is incorrect")
+    user=db.get(User,user.id,with_for_update=True,populate_existing=True)
+    user.digest=hasher.hash(data.new)
+    user.token_version+=1  # signs out every other session
+    commit(db)
+    return token(user)
 
 @router.get("/planner")
 def planner(user=ME,db=DB):
     result=[]
     for o in db.scalars(select(Opportunity).order_by(Opportunity.deadline,Opportunity.id)):
-        app=db.scalar(select(Application).filter_by(student=user.id,opportunity=o.id))
+        app=db.scalar(select(Application).filter_by(student=user.id,opportunity=o.id,withdrawn_at=None))
         if o.discovery and o.discovery.get("archived") and not app:
             continue
         done=set(db.scalars(select(Completed.item).filter_by(application=app.id))) if app else set()
@@ -85,21 +95,31 @@ def save(oid:int,user=ME,db=DB):
     row=db.get(Opportunity,oid)
     if not row or (row.discovery or {}).get("archived"):
         raise HTTPException(404,"Opportunity unavailable")
+    old=db.scalar(select(Application).filter_by(student=user.id,opportunity=oid).with_for_update())
+    if old and old.withdrawn_at:
+        old.withdrawn_at=None  # saving again restores the withdrawn application and its checklist
+        commit(db)
+        return old.id
     app=Application(student=user.id,opportunity=oid)
     db.add(app)
-    commit(db)
+    commit(db)  # an active application already exists → UniqueConstraint → 409
     return app.id
 
-def personal(db,user,aid):
+def personal(db,user,aid,active=True):
     check(user,"student")
     app=db.scalar(select(Application).filter_by(id=aid,student=user.id).with_for_update())
     if not app:
         raise HTTPException(404,"Application unavailable")
+    if active and app.withdrawn_at:
+        raise HTTPException(409,"Application withdrawn. Save the program again to continue.")
     return app
 
 @router.delete("/applications/{aid}")
-def discard(aid:int,user=ME,db=DB):
-    db.delete(personal(db,user,aid))
+def withdraw(aid:int,user=ME,db=DB):
+    app=personal(db,user,aid,active=False)
+    if app.withdrawn_at:
+        raise HTTPException(409,"Application already withdrawn")
+    app.withdrawn_at=datetime.now(timezone.utc)  # soft delete: checklist rows stay
     commit(db)
 
 @router.put("/applications/{aid}/stage")

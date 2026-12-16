@@ -1,8 +1,11 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 import pytest
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from alembic.config import Config
 from alembic import command
@@ -12,7 +15,7 @@ if make_url(url).get_backend_name()!="postgresql" or make_url(url).database!="fo
     raise RuntimeError("Use a dedicated PostgreSQL folio_test database")
 os.environ["DATABASE_URL"]=url
 from main import app
-from models import engine,User
+from models import engine,User,LoginAttempt,Application,Completed
 
 client=TestClient(app)
 body=dict(title="Arts award",deadline="2030-01-01",description="Local arts",
@@ -114,3 +117,109 @@ def test_move_card(listing):
     assert move("todo",required[1:])==200
     row=view(h,path)
     assert not row["started"] and not any(d["done"] for d in row["documents"])
+
+# --- Account security: password change, login lockout, withdrawal ---
+
+def login(c,password=None):
+    return client.post("/api/login",json=dict(username=c["username"],password=password or c["password"])).status_code
+
+def fail(c,times):
+    return [login(c,"wrong-password") for _ in range(times)]
+
+def lock_row(name):
+    with Session(engine) as db:
+        return db.get(LoginAttempt,name)
+
+def test_change_password():
+    h,c=account()
+    r=client.put("/api/account/password",headers=h,json=dict(current=c["password"],new="brand-new-pass"))
+    assert r.status_code==200
+    fresh={"Authorization":"Bearer "+r.json()["token"]}
+    assert client.get("/api/planner",headers=h).status_code==401  # old token revoked
+    assert client.get("/api/planner",headers=fresh).status_code==200
+    assert login(c)==401 and login(c,"brand-new-pass")==200
+    with Session(engine) as db:
+        digest=db.query(User).filter_by(username=c["username"]).one().digest
+    assert digest.startswith("$argon2") and "brand-new-pass" not in digest
+
+def test_change_password_rejected():
+    h,c=account()
+    change=lambda current,new,headers=h:client.put("/api/account/password",headers=headers,
+        json=dict(current=current,new=new)).status_code
+    assert change("not-my-password","brand-new-pass")==400
+    assert change(c["password"],"short")==422
+    assert change(c["password"],c["password"])==422
+    assert change(c["password"],"brand-new-pass",{})==401
+    assert login(c)==200  # nothing changed
+
+def test_success_resets_failures():
+    _,c=account()
+    assert fail(c,4)==[401]*4
+    assert login(c)==200
+    assert lock_row(c["username"]).failures==0
+    assert fail(c,4)==[401]*4 and login(c)==200  # 8 failures in total, never 5 in a row
+
+def test_lockout():
+    _,c=account()
+    assert fail(c,5)==[401]*5
+    r=client.post("/api/login",json=c)
+    assert r.status_code==429 and "Try again" in r.json()["detail"]
+    assert fail(c,1)==[429]
+
+def test_lock_expires():
+    _,c=account()
+    fail(c,5)
+    assert login(c)==429
+    with Session(engine) as db:
+        db.get(LoginAttempt,c["username"]).locked_until=datetime.now(timezone.utc)-timedelta(seconds=1)
+        db.commit()
+    assert login(c)==200
+    row=lock_row(c["username"])
+    assert row.failures==0 and row.locked_until is None
+
+def test_unknown_username_looks_the_same():
+    ghost=dict(username=uuid4().hex,password="testing123")
+    assert fail(ghost,5)==[401]*5 and login(ghost)==429
+
+def test_concurrent_failures():
+    from services import verify
+    _,c=account()
+    def attempt(_):
+        with Session(engine) as db:
+            user=db.query(User).filter_by(username=c["username"]).one()
+            try:
+                return verify(db,c["username"],user,"wrong-password")
+            except HTTPException as e:
+                return e.status_code
+    with ThreadPoolExecutor(8) as pool:
+        results=list(pool.map(attempt,range(8)))
+    assert sorted(results,key=str)==sorted([False]*5+[429]*3,key=str)  # no lost updates
+    assert login(c)==429
+
+def test_withdraw(listing):
+    coordinator,path=listing
+    h,_=account()
+    aid=client.post(path+"/save",headers=h).json()
+    iid=view(h,path)["documents"][0]["id"]
+    assert client.put(f"/api/applications/{aid}/{iid}",headers=h,json={"done":True}).status_code==200
+    assert client.delete(f"/api/applications/{aid}",headers=coordinator).status_code==403
+    assert client.delete(f"/api/applications/{aid}",headers=h).status_code==200
+    assert client.delete(f"/api/applications/{aid}",headers=h).status_code==409
+    assert view(h,path)["application"] is None and not view(h,path)["ready"]
+    assert client.put(f"/api/applications/{aid}/{iid}",headers=h,json={"done":False}).status_code==409
+    with Session(engine) as db:
+        assert db.get(Application,aid).withdrawn_at is not None
+        assert db.get(Completed,(aid,iid))  # history kept
+    r=client.post(path+"/save",headers=h)
+    assert r.status_code==201 and r.json()==aid
+    assert view(h,path)["documents"][0]["done"]  # restored with its checklist
+    assert client.post(path+"/save",headers=h).status_code==409
+
+def test_withdraw_privacy(listing):
+    _,path=listing
+    h,_=account()
+    other,_=account()
+    aid=client.post(path+"/save",headers=h).json()
+    assert client.delete(f"/api/applications/{aid}",headers=other).status_code==404
+    assert client.delete(f"/api/applications/{aid}").status_code==401
+    assert view(h,path)["application"]==aid

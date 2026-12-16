@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint, Boolean, create_engine
+from sqlalchemy import Column, Integer, String, Date, DateTime, ForeignKey, UniqueConstraint, Boolean, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy import JSON, false
 from sqlalchemy.dialects.postgresql import JSONB
@@ -21,6 +21,13 @@ class User(Base):
     username = Column(String, unique=True, nullable=False)
     digest = Column(String, nullable=False)
     role = Column(String, default="student", nullable=False)
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
+
+class LoginAttempt(Base):
+    __tablename__ = "login_attempts"
+    username = Column(String, primary_key=True)
+    failures = Column(Integer, nullable=False, default=0, server_default="0")
+    locked_until = Column(DateTime(timezone=True))
 
 class Opportunity(Base):
     __tablename__ = "opportunities"
@@ -44,6 +51,7 @@ class Application(Base):
     __tablename__ = "applications"
     id = Column(Integer, primary_key=True)
     started = Column(Boolean, nullable=False, default=False, server_default=false())
+    withdrawn_at = Column(DateTime(timezone=True))
     student = Column(ForeignKey("users.id"), nullable=False)
     opportunity = Column(ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=False)
     __table_args__ = (UniqueConstraint("student","opportunity"),)

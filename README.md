@@ -77,6 +77,14 @@ erDiagram
 
 Only owners can edit their opportunities. Application uniqueness uses student and opportunity IDs. The completed table stores one row per checked item per application. The API verifies ownership and document membership. Readiness is calculated on read. A renamed document starts unchecked. Deleting an opportunity cascades to applications. Past dates remain visible for planning. Ready describes documents only. No submissions, uploads, feeds or eligibility predictions.
 
+## Account security and withdrawal
+
+Migration 004 adds `users.token_version`, the `login_attempts` table and `applications.withdrawn_at`.
+
+- **Change password** `PUT /api/account/password` with `{"current": "...", "new": "..."}`. Argon2 verifies the current password and hashes the new one. The token version increases, so every older JWT returns 401. The response carries a new token for the current tab. A wrong current password returns 400 and counts toward the lockout.
+- **Login lockout** Five consecutive failures lock the username for 15 minutes with 429. A successful login resets the counter. Attempts are keyed by username, so unknown usernames lock the same way and reveal nothing. The attempt row is read `FOR UPDATE`, so concurrent requests cannot lose a failure.
+- **Withdraw application** `DELETE /api/applications/{aid}` sets `withdrawn_at` instead of deleting. Checklist rows stay. Withdrawn applications leave the planner, and checklist or board changes return 409. A second withdrawal returns 409, and another student gets 404. Saving the program again restores the application with its checklist.
+
 ## Contribution record
 
 | Area | Contributor | Evidence |

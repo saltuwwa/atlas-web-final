@@ -12,6 +12,46 @@ function add(parent,tag,text,cls=''){
 function button(parent,text,action,light=false){
   add(parent,'button',text,light?'light':'').onclick=action
 }
+function passwordDialog(){
+  const modal=add(document.body,'dialog','','moveDialog')
+  const form=add(modal,'form','')
+  add(form,'h2','Change password')
+  add(form,'p','Other signed-in devices will be signed out.')
+  const field=(text,name)=>{
+    const input=add(add(form,'label',text),'input','')
+    Object.assign(input,{name,type:'password',required:true,maxLength:128,autocomplete:name==='current'?'current-password':'new-password'})
+    if(name!=='current')input.minLength=8
+    return input
+  }
+  field('Current password','current')
+  const fresh=field('New password','new'), again=field('Repeat new password','repeat')
+  const error=add(form,'p','','hint')
+  error.setAttribute('role','alert')
+  const cancel=add(form,'button','Cancel','light')
+  cancel.type='button'
+  cancel.onclick=()=>modal.close()
+  const submit=add(form,'button','Change password')
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    if(fresh.value!==again.value){error.textContent='New passwords do not match.';return}
+    submit.disabled=true
+    error.textContent='Saving…'
+    try{
+      token=(await api('account/password','PUT',{current:form.elements.current.value,new:fresh.value})).token
+      sessionStorage.token=token
+      modal.close()
+      notice.textContent='Password changed'
+      clearTimeout(timer)
+      timer=setTimeout(()=>notice.textContent='',2400)
+    }catch(err){
+      error.textContent=err.message
+      submit.disabled=false
+    }
+  }
+  modal.onclose=()=>modal.remove()
+  modal.showModal()
+  form.elements.current.focus()
+}
 function logout(){
   sessionStorage.removeItem('token')
   location.reload()
@@ -40,7 +80,7 @@ async function run(action,message=''){
     notice.textContent=message
     timer=setTimeout(()=>notice.textContent='',2400)
   }catch(e){
-    notice.textContent=e.message+' · Refresh to reload.'
+    notice.textContent=data?e.message+' · Refresh to reload.':e.message
     if(data)render()
   }finally{busy=false;$('main').inert=false}
 }
@@ -283,6 +323,7 @@ function render(){
   $('#board').hidden=false
   const account=$('#account'),nav=$('nav'),actions=$('#actions'),admin=data.role==='coordinator'
   account.textContent=data.username
+  button(account,'Password',passwordDialog,true)
   button(account,'Sign out',logout,true)
   nav.replaceChildren()
   for(const title of admin?['Discover','Updates']:['Discover','My plan','Updates']){
@@ -379,7 +420,7 @@ function detail(panel,o){
     button(controls,'Edit program',()=>edit(o))
     button(controls,o.imported?'Archive':'Delete',()=>confirm(o.imported?'Hide this program? Saved applications will be kept.':'Delete program and associated applications?')&&run(()=>api(path,'DELETE'),o.imported?'Archived':'Deleted'),true)
   }else if(a){
-    button(controls,'Remove from plan',()=>confirm('Remove this application and progress?')&&run(()=>api('applications/'+a,'DELETE'),'Removed'),true)
+    button(controls,'Withdraw application',()=>confirm('Withdraw this application? It leaves My plan. Your checklist is kept and comes back if you save the program again.')&&run(()=>api('applications/'+a,'DELETE'),'Application withdrawn'),true)
   }else if(data.role==='student'){
     button(controls,'Save to my plan',()=>run(()=>api(path+'/save','POST'),'Saved to my plan'))
   }
