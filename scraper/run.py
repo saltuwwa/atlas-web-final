@@ -37,7 +37,7 @@ def lock():
         yield
 
 
-def collect(client, sources, stats, limit=None, pages=3, max_details=None):
+def collect(client, sources, stats, limit=None, pages=3, max_details=None, offset=0):
     awards = []
     for source in sources:
         start_count = len(awards)
@@ -54,7 +54,8 @@ def collect(client, sources, stats, limit=None, pages=3, max_details=None):
                 rows, url = source.listing(fetch.page(url), url)
                 if not rows:
                     raise ValueError("empty listing")
-                for row in rows:
+                start = offset % len(rows)
+                for row in rows[start:]+rows[:start]:
                     if limit and len(awards) >= limit:
                         return awards
                     try:

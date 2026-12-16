@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean, JSON, UniqueConstraint
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean, JSON
 from sqlalchemy.dialects.postgresql import JSONB
 from models import Base
 
@@ -15,7 +15,9 @@ class Profile(Base):
 class Mission(Base):
     __tablename__ = "scout_missions"
     id = Column(Integer, primary_key=True)
-    student = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    student = Column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     title = Column(String, nullable=False)
     goal = Column(String, nullable=False)
     criteria = Column(payload, nullable=False)
@@ -40,8 +42,12 @@ class Run(Base):
 
 class Finding(Base):
     __tablename__ = "scout_findings"
-    mission = Column(ForeignKey("scout_missions.id", ondelete="CASCADE"), primary_key=True)
-    opportunity = Column(ForeignKey("opportunities.id", ondelete="CASCADE"), primary_key=True)
+    mission = Column(
+        ForeignKey("scout_missions.id", ondelete="CASCADE"), primary_key=True
+    )
+    opportunity = Column(
+        ForeignKey("opportunities.id", ondelete="CASCADE"), primary_key=True
+    )
     ignored = Column(Boolean, nullable=False, default=False)
     unread = Column(Boolean, nullable=False, default=True)
     relevant = Column(Boolean, nullable=False, default=True)
