@@ -3,8 +3,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from pydantic import ValidationError
 
-from models import Application, Opportunity, Item, User, database
-from services import current, check, commit
+from db.models import Application, Opportunity, Item, User, database
+from api.services import current, check, commit
 from scraper.repository import snapshot
 from .db import Profile, Mission, Run, Finding
 from .domain import Data, Student, Goal, MissionInput, eligibility, now, schedule

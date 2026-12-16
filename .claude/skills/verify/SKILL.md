@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Run the full test suite (pytest against folio_test, plus test_rules.py) and regenerate docs/test-results.txt from the real output.
+description: Run the full test suite (pytest against folio_test, plus tests/test_rules.py) and regenerate docs/test-results.txt from the real output.
 disable-model-invocation: true
 ---
 
@@ -16,16 +16,16 @@ Check in this order and use the first that works:
    `docker compose build web`, then `docker compose run --rm -T web python -m pytest -v`
    (The running `web` container holds the code copied into the image at its last build, so `docker compose exec web …` would record a run of old code. Building and using a one-off container tests the working tree without restarting the app or migrating `folio`. If the build fails, treat it as a failed run. The new image is what the next `docker compose up` starts.)
 2. **Local** — `/Applications/Postgres.app` exists:
-   `PYTEST_ADDOPTS=-vv sh start.sh test`
-   (`start.sh` starts PostgreSQL, migrates and passes `-q`; `-vv` nets out to `-v` output.)
+   `PYTEST_ADDOPTS=-vv sh deploy/start.sh test`
+   (`deploy/start.sh` starts PostgreSQL, migrates and passes `-q`; `-vv` nets out to `-v` output.)
 
-If neither is available, stop and tell the user what to start (`sh setup.sh` or Postgres.app). Do not touch `docs/test-results.txt`.
+If neither is available, stop and tell the user what to start (`sh deploy/setup.sh` or Postgres.app). Do not touch `docs/test-results.txt`.
 
 Never set `TEST_DATABASE_URL` to anything but a database named `folio_test`.
 
 ## 2. Run the rules test on its own
 
-`python3 test_rules.py` — it must pass without any packages installed.
+`python3 tests/test_rules.py` — it must pass without any packages installed.
 
 ## 3. If anything failed
 
@@ -37,7 +37,7 @@ Format, exactly:
 
 ```
 # pytest -v · <UTC time> · PostgreSQL <major> (folio_test) · Python <x.y.z>
-test_api.py::test_register PASSED
+tests/test_api.py::test_register PASSED
 ...one line per test, in pytest's order, without the trailing [ NN%]...
 ==================== 50 passed, 8 subtests passed in 7.99s ====================
 ```

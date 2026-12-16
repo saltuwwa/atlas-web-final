@@ -23,12 +23,17 @@
 
 ## 2. Архитектура
 
+Структура репозитория: `main.py` (сборка FastAPI-приложения, точка входа для Uvicorn, Docker и Vercel), `api/` (маршруты:
+`auth.py`, `planner.py`, `google.py`, а также `services.py`, `schemas.py`, `readiness.py`), `db/` (`models.py`, Alembic,
+`seed.py`, `preview.py`, `init.sql`), `scout/` (агент), `scraper/` (сборщик), `web/` (клиент), `tests/`, `deploy/`
+(`Dockerfile`, `setup.sh`, `start.sh`; `compose.yaml` остаётся в корне).
+
 ```mermaid
 flowchart LR
   subgraph Browser["Браузер · HTML/CSS/vanilla JS (fetch, async/await)"]
     Today & Discover & Plan["My plan · Kanban"] & Cal["Calendar"] & AtlasTab["Atlas"] & Profile
   end
-  Browser -->|JWT Bearer| API["FastAPI · routers.py + scout/api.py"]
+  Browser -->|JWT Bearer| API["FastAPI · api/ + scout/api.py"]
   API --> Ctx["scout/context.py\nContext Builder"]
   API --> Mentor["scout/mentor.py\nдиалог, предложения с подтверждением"]
   API -->|BackgroundTasks| Engine
@@ -53,7 +58,7 @@ flowchart LR
 «Один агент на студента» — **логический**: нет отдельного процесса на человека. Один общий движок, изолированный контекст
 (`Workspace`) на каждый прогон, состояние — в PostgreSQL.
 
-### Календарь, вход через Google и Google Calendar (`gcal.py`)
+### Календарь, вход через Google и Google Calendar (`api/google.py`)
 
 Вкладка **Calendar** показывает дедлайны сохранённых стипендий и дни, когда пора начинать каждый незакрытый документ:
 месячная сетка (полоса от первой даты начала до дедлайна) и список по срочности («Act now» ≤ 7 дней до дедлайна или
@@ -262,7 +267,7 @@ erDiagram
 ```
 
 Уникальные ограничения из исходного задания сохранены: `UNIQUE(applications.student, opportunity)` — одна заявка на программу;
-`UNIQUE(checklist_items.opportunity, label)`. Миграции: `migrations/versions/initial.py → discovery.py → board.py → scout01_scout.py → google01_google.py`.
+`UNIQUE(checklist_items.opportunity, label)`. Миграции: `db/migrations/versions/initial.py → discovery.py → board.py → scout01_scout.py → google01_google.py`.
 `google01` добавляет `users.email`, `users.google_sub` (уникальный), таблицы `google_tokens` и `calendar_events`.
 
 ---
@@ -511,20 +516,20 @@ DATABASE_URL=.../atlas_demo CHROME_PATH=<путь к chrome> node tests/atlas-br
 
 | Требование | Где | Статус |
 |---|---|---|
-| CRUD возможностей координатором | `routers.py` POST/PUT/DELETE `/api/opportunities` | ✅ |
+| CRUD возможностей координатором | `api/planner.py` POST/PUT/DELETE `/api/opportunities` | ✅ |
 | Сохранённые заявки студента, одна на программу | `models.Application` `UNIQUE(student, opportunity)`; `POST /opportunities/{id}/save` | ✅ |
 | Персональный чек-лист документов | `checklist_items`, `completed`, `PUT /applications/{aid}/{iid}` | ✅ |
-| Обязательные документы / индикатор готовности | `readiness.py`, `services.py` | ✅ |
+| Обязательные документы / индикатор готовности | `api/readiness.py`, `api/services.py` | ✅ |
 | Отслеживание дедлайнов | planner, Today, напоминания 30/14/7/3/1 | ✅ |
-| Kanban | `PUT /applications/{aid}/stage`, `static/app.js` | ✅ |
+| Kanban | `PUT /applications/{aid}/stage`, `web/app.js` | ✅ |
 | Проверка владельца на бэкенде | все запросы с `student == uid`; 404 для чужого | ✅ |
 | Роли | `services.check(user, role)` | ✅ |
 | Регистрация / вход / выход | `/api/register`, `/api/login`, клиентский logout | ✅ (logout клиентский) |
 | JWT | PyJWT HS256, `exp`, `sub` обязательны | ✅ |
 | Argon2 | `argon2-cffi` `PasswordHasher` | ✅ |
-| PostgreSQL + SQLAlchemy 2 + Alembic | `models.py`, `scout/db.py`, `migrations/` | ✅ |
-| Pydantic v2 | `schemas.py`, `scout/domain.py`, `scout/agent.py` | ✅ |
-| HTML/CSS/vanilla JS, fetch, async/await | `static/` | ✅ |
+| PostgreSQL + SQLAlchemy 2 + Alembic | `db/models.py`, `scout/db.py`, `db/migrations/` | ✅ |
+| Pydantic v2 | `api/schemas.py`, `scout/domain.py`, `scout/agent.py` | ✅ |
+| HTML/CSS/vanilla JS, fetch, async/await | `web/` | ✅ |
 | Автотесты | 50 pytest + браузерный | ✅ |
 | Интеграция скрапера | `scraper/`, `scout/sources.py`, `scout.run --refresh-catalogue` | ✅ |
 | Работа без LLM | см. §10 | ✅ |

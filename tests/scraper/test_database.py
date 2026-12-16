@@ -21,9 +21,9 @@ def test_import_and_progress(monkeypatch):
     target = make_url(url)
     assert target.get_backend_name() == "postgresql" and target.database == "folio_test"
     monkeypatch.setenv("DATABASE_URL", url)
-    from models import engine, Opportunity, User, Item, Completed, Application
+    from db.models import engine, Opportunity, User, Item, Completed, Application
     assert engine.url == target
-    command.upgrade(Config("alembic.ini"), "head")
+    command.upgrade(Config("db/alembic.ini"), "head")
     with Session(engine) as db, db.begin():
         owner = User(username=uuid4().hex, digest="test", role="coordinator")
         student = User(username=uuid4().hex, digest="test", role="student")

@@ -3,7 +3,7 @@
 import re
 
 from sqlalchemy import select
-from models import Opportunity
+from db.models import Opportunity
 from scraper.repository import snapshot
 from .context import build
 from .engine import roadmap

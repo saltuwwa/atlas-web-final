@@ -7,7 +7,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from models import Opportunity, Application, Completed, Item, engine
+from db.models import Opportunity, Application, Completed, Item, engine
 from scraper.repository import snapshot
 from .db import Finding, Mission, Run
 from .domain import Criteria, eligibility, match, now, tasks, schedule

@@ -4,7 +4,7 @@ from fastapi.security import HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from argon2 import PasswordHasher
-from models import User, Item, database
+from db.models import User, Item, database
 
 secret = os.environ["JWT_SECRET"]
 if len(secret)<32:

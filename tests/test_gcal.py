@@ -7,12 +7,12 @@ import httpx,jwt,pytest
 from pydantic import HttpUrl
 from sqlalchemy.orm import Session
 from test_api import account,client,engine,migrate,body  # noqa: F401
-import gcal
-from models import User,Opportunity,GoogleToken,CalendarEvent
+import api.google as gcal
+from db.models import User,Opportunity,GoogleToken,CalendarEvent
 from scraper.repository import persist
 from scout.domain import now
 from scout.run import bundled
-from services import secret
+from api.services import secret
 
 CLIENT="atlas-test.apps.googleusercontent.com"
 
