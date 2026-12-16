@@ -2,6 +2,21 @@
 
 CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
 
+## Atlas personal agent
+
+Every student gets a persistent agent. Atlas learns the student's goal in a short conversational onboarding, stores a
+confirmed profile and research goals in PostgreSQL, and keeps comparing the shared verified catalogue with that profile
+in the background. Each run follows an explicit, logged lifecycle (context → goals → gaps → plan → tool selection →
+execution → verification → memory → recommendations → brief → schedule). Amazon Bedrock may *propose* a plan; Python
+validates every action against a read-only tool registry. Without Bedrock the same run uses labelled local rules, and
+all planner features keep working.
+
+- **Defence guide (Russian), architecture, ER diagram, memory, Bedrock setup, scheduling, data quality, costs,
+  limitations, demo plan and rubric audit:** [docs/ATLAS_RU.md](docs/ATLAS_RU.md)
+- Test results: [docs/test-results.txt](docs/test-results.txt) · Screenshots: [docs/screenshots](docs/screenshots)
+- Background runs: `python -m scout.run --all` (or the `scheduler` service in `compose.yaml`); `--dry-run`, `--user`,
+  `--mission`, `--no-llm`, `--seed` are also available.
+
 ## Local preview with imported scholarships
 
 With Python 3.12+ run these commands from the project directory. Skip the first command if .folio already contains a virtual environment.

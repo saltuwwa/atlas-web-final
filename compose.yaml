@@ -12,7 +12,7 @@ services:
       interval: 3s
       retries: 30
       timeout: 3s
-  web:
+  web: &app
     build: .
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
@@ -24,6 +24,7 @@ services:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:${DB_PASSWORD}@db/folio_test
       SCRAPER_OWNER_ID: ${SCRAPER_OWNER_ID:-}
       AWS_REGION: ${AWS_REGION:-}
+      AWS_PROFILE: ${AWS_PROFILE:-}
       BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-}
       SCOUT_LLM_ENABLED: ${SCOUT_LLM_ENABLED:-false}
       SCOUT_DAILY_BUDGET_USD: ${SCOUT_DAILY_BUDGET_USD:-0}
@@ -31,7 +32,16 @@ services:
       SCOUT_INPUT_USD_PER_M: ${SCOUT_INPUT_USD_PER_M:-0}
       SCOUT_OUTPUT_USD_PER_M: ${SCOUT_OUTPUT_USD_PER_M:-0}
       SCOUT_MAX_STEPS: ${SCOUT_MAX_STEPS:-10}
+      SCOUT_MAX_TOOL_CALLS: ${SCOUT_MAX_TOOL_CALLS:-8}
+      SCOUT_MAX_SECONDS: ${SCOUT_MAX_SECONDS:-300}
       SCOUT_MAX_INPUT_TOKENS: ${SCOUT_MAX_INPUT_TOKENS:-12288}
       SCOUT_MAX_OUTPUT_TOKENS: ${SCOUT_MAX_OUTPUT_TOKENS:-800}
+  scheduler:
+    # Background Atlas: due missions every 15 minutes, catalogue once a day after 08:00.
+    # Unique run slots stop duplicate concurrent work if several workers start.
+    <<: *app
+    ports: []
+    command: sh -c "while true; do python -m scout.run --all; sleep 900; done"
+    restart: unless-stopped
 volumes:
   data:

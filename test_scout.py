@@ -426,3 +426,13 @@ def test_invalid_plan_falls_back(mission, provider):
     run = client.get(f"/api/scout/runs/{run_id}", headers=h).json()
     assert run["brief"]["planner"].startswith("Local rules (offline")
     assert run["brief"]["new"] == [] and run["status"] in ("completed", "partial")
+
+
+def test_step_budget(monkeypatch):
+    from scout import agent
+
+    monkeypatch.setenv("SCOUT_MAX_STEPS", "2")
+    _, refused = agent.validate(
+        agent.Proposal(actions=[agent.Action(tool="identify_urgent_tasks")] * 3)
+    )
+    assert refused == [dict(tool="identify_urgent_tasks", reason="planning step budget")]

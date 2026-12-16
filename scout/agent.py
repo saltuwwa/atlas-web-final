@@ -312,8 +312,11 @@ def rules(ws: Workspace, missing: list[str]) -> Proposal:
 def validate(proposal: Proposal):
     """Return (accepted, rejected). Python is the only authority on what runs."""
     limit = int(os.getenv("SCOUT_MAX_TOOL_CALLS", "8"))
+    steps = int(os.getenv("SCOUT_MAX_STEPS", "10"))
     accepted, rejected, seen = [], [], set()
-    for action in proposal.actions:
+    for action in proposal.actions[steps:]:
+        rejected.append(dict(tool=action.tool[:60], reason="planning step budget"))
+    for action in proposal.actions[:steps]:
         tool = REGISTRY.get(action.tool)
         if not tool:
             rejected.append(dict(tool=action.tool[:60], reason="unknown tool"))
