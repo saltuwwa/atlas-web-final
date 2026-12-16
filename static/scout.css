@@ -274,3 +274,20 @@
 #workspace .scResult em.scShut{background:#fbe9e6;color:#b3301f}
 [data-theme=dark] #workspace .scResult em.scShut{background:#3a1d1a;color:#ff9b8c}
 .scResult.shut>summary{opacity:.62}
+
+.scLiveCheck{margin:14px 0;padding:12px 14px;border-radius:10px;border:1px solid var(--edge);animation:scIn .24s var(--ease) both}
+.scLiveCheck:empty{display:none}
+.scLiveCheck.busy p{color:var(--muted)}
+.scLiveCheck.busy p:before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--blue);animation:scPulse 1.2s ease-out infinite}
+.scLiveCheck.good{border-color:#b7e1c9;background:#f1faf5}
+.scLiveCheck.bad{border-color:#f2c4bc;background:#fdf2f0}
+[data-theme=dark] .scLiveCheck.good{background:#11261c;border-color:#1f4a33}
+[data-theme=dark] .scLiveCheck.bad{background:#2b1614;border-color:#5a2a24}
+.scLiveHead b{display:block}
+.scLiveCheck.good .scLiveHead b{color:#127247}
+.scLiveCheck.bad .scLiveHead b{color:#b3301f}
+#workspace .scLiveCheck p{margin:0}
+#workspace .scLiveHead small{display:block;margin-top:2px;color:var(--muted)}
+#workspace .scLiveCheck .scMiss{margin-top:6px;font-size:14px}
+#workspace .scLiveCheck .link{display:block;margin-top:6px;padding:0;background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:reduce){.scLiveCheck,.scLiveCheck.busy p:before{animation:none}}

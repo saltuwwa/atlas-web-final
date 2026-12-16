@@ -396,6 +396,30 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
       add(unknown,'summary','Check yourself ('+open.length+')')
       for(const text of open)add(unknown,'p',text)
     }
+    const liveBox=add(body,'div','','scLiveCheck')
+    let checked=false
+    async function verify(){
+      checked=true
+      liveBox.replaceChildren()
+      liveBox.className='scLiveCheck busy'
+      add(liveBox,'p','Re-reading the official page now…')
+      try{
+        const r=await api('opportunities/'+f.id+'/verify','POST')
+        liveBox.replaceChildren()
+        liveBox.className='scLiveCheck '+(r.closed?'bad':!r.reachable?'':'good')
+        const head=add(liveBox,'p','','scLiveHead')
+        add(head,'b',!r.reachable?'Could not reach the official page right now':r.closed?'The official page says applications are closed':
+          r.open?'Live check: the official page says applications are open':'Live check: official page read just now')
+        if(r.reachable){
+          const kept=r.quotes.filter(q=>q.found).length
+          if(r.quotes.length)add(head,'small',kept+' of '+r.quotes.length+' saved facts are still on the page word for word')
+          for(const q of r.quotes.filter(q=>!q.found).slice(0,3))add(liveBox,'p','Changed or moved: '+label(q.label)+'. Check it on the page.','scMiss')
+        }
+        if(r.closed){item.classList.add('shut');meta.querySelector('em:not(.scShut)')?.remove()
+          if(!meta.querySelector('.scShut'))add(meta,'em','Closed','scShut')}
+        const again=add(liveBox,'button','Check again','link');again.type='button';again.onclick=verify
+      }catch(e){liveBox.className='scLiveCheck';liveBox.replaceChildren();add(liveBox,'p',e.message)}
+    }
     const proof=add(body,'details','')
     add(proof,'summary','Proof from the official page')
     for(const [key,text] of Object.entries(f.evidence)){
@@ -410,7 +434,10 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
     },'Saved to your plan'),true)
     action(actions,f.ignored?'Show again':'Not interested',async()=>{await decide(!f.ignored);go(tab)})
     link(actions,f.url)
-    item.ontoggle=()=>{if(item.open&&f.unread)decide(false).catch(()=>{})}
+    item.ontoggle=()=>{
+      if(item.open&&f.unread)decide(false).catch(()=>{})
+      if(item.open&&!checked&&!shut)verify()
+    }
   }
   function task(parent,t,compact=false){
     const row=add(parent,'div','',compact?'scTask compact':'scTask')

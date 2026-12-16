@@ -493,3 +493,20 @@ def test_closed_programmes_are_not_recommended():
     assert not live({"status": "closed", "deadline": today})
     assert not live({"status": "expired", "deadline": "2099-01-01"})
     assert not live({"status": "open", "deadline": "2000-01-01"})
+
+
+def test_live_check_detects_closed_page(mission):
+    from scout.verify import check
+
+    h, mid, rid, a = mission
+    oid = client.get("/api/scout/findings", headers=h).json()[0]["id"]
+    with Session(engine) as db, db.begin():
+        o = db.get(Opportunity, oid)
+        quotes = [v for v in o.discovery["source"]["evidence"].values() if v]
+        same = check(db, o, fetch=lambda url: "Intro " + " ".join(quotes) + " Apply now")
+        assert same["reachable"] and all(q["found"] for q in same["quotes"]) and same["open"]
+        shut = check(db, o, fetch=lambda url: "Application window: CLOSED")
+        assert shut["closed"] and not any(q["found"] for q in shut["quotes"])
+        assert o.discovery["source"]["availability"] == "closed"
+    assert not client.get("/api/today", headers=h).json()["updates"]
+    engine.dispose()
