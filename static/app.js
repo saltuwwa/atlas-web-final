@@ -12,6 +12,22 @@ function add(parent,tag,text,cls=''){
 function button(parent,text,action,light=false){
   add(parent,'button',text,light?'light':'').onclick=action
 }
+function setTheme(theme){
+  document.documentElement.dataset.theme=theme
+  const label=theme==='dark'?'Switch to light theme':'Switch to dark theme'
+  document.querySelectorAll('.themeSwitch').forEach(control=>{
+    control.title=label
+    control.setAttribute('aria-label',label)
+  })
+}
+setTheme(document.documentElement.dataset.theme||'light')
+document.querySelectorAll('.themeSwitch').forEach(control=>{
+  control.onclick=()=>{
+    const theme=document.documentElement.dataset.theme==='dark'?'light':'dark'
+    setTheme(theme)
+    try{localStorage.setItem('atlas.theme',theme)}catch{}
+  }
+})
 function logout(){
   sessionStorage.removeItem('token')
   location.reload()
@@ -32,7 +48,7 @@ async function run(action,message=''){
   busy=true
   $('main').inert=true
   clearTimeout(timer)
-  notice.textContent='Loading…'
+  if(access.open){auth.inert=true;$('#feedback').textContent='Loading…'}else notice.textContent='Loading…'
   try{
     await action()
     data=await api('planner')
@@ -40,15 +56,119 @@ async function run(action,message=''){
     notice.textContent=message
     timer=setTimeout(()=>notice.textContent='',2400)
   }catch(e){
-    notice.textContent=e.message+' · Refresh to reload.'
+    if(access.open)$('#feedback').textContent=e.message
+    else notice.textContent=e.message+' · Refresh to reload.'
     if(data)render()
-  }finally{busy=false;$('main').inert=false}
+  }finally{auth.inert=false;busy=false;$('main').inert=false}
 }
+const access=$('#access'), submitAuth=$('#submitAuth')
+function enter(mode){
+  const signup=mode==='register'
+  submitAuth.value=mode
+  $('#accessTitle').textContent=signup?'Create a student account':'Sign in to atlas.'
+  submitAuth.textContent=signup?'Create account':'Sign in'
+  $('#switchAuth').textContent=signup?'Already registered? Sign in':'Register as student'
+  auth.elements.password.autocomplete=signup?'new-password':'current-password'
+  $('#feedback').textContent=''
+  if(!access.open)access.showModal()
+  scheduleSlide()
+  auth.elements.username.focus()
+}
+document.querySelectorAll('[data-entry]').forEach(btn=>btn.onclick=()=>enter(btn.dataset.entry))
+$('#dismiss').onclick=()=>access.close()
+access.onclose=()=>auth.reset()
+$('#switchAuth').onclick=()=>enter(submitAuth.value==='login'?'register':'login')
+const slides=[
+  ['Graduation day','Graduates throwing their caps into the air'],
+  ['University of Sydney, Australia','The illuminated Quadrangle at night'],
+  ['Study group','Students working together in a library'],
+  ['Campus library','Reading tables beside floor-to-ceiling windows'],
+  ['In the lecture hall','Students attending a university lecture'],
+  ['University of Auckland, New Zealand','University clock tower framed by trees']
+]
+let slide=0, sliding=false, pendingStep=0
+async function rotate(step){
+  clearTimeout(slideTimer)
+  if(sliding){pendingStep=step;return}
+  sliding=true
+  slide=(slide+step+slides.length)%slides.length
+  const [label,alt]=slides[slide]
+  const current=$('#scene').parentElement
+  const incoming=current.cloneNode(true)
+  const img=incoming.querySelector('img')
+  const source=incoming.querySelector('source')
+  img.removeAttribute('id')
+  source.removeAttribute('id')
+  source.srcset='/photos/scene-'+slide+'-sm.webp'
+  img.src='/photos/scene-'+slide+'.webp'
+  img.alt=alt
+  incoming.style.visibility='hidden'
+  incoming.setAttribute('aria-hidden','true')
+  current.after(incoming)
+  try{
+    await img.decode()
+  }catch{
+    incoming.remove()
+    sliding=false
+    pendingStep=0
+    scheduleSlide()
+    return
+  }
+  current.setAttribute('aria-hidden','true')
+  current.querySelector('img').removeAttribute('id')
+  current.querySelector('source').removeAttribute('id')
+  img.id='scene'
+  source.id='portrait'
+  incoming.removeAttribute('aria-hidden')
+  incoming.style.visibility=''
+  $('#slideNum').textContent=String(slide+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0')
+  $('#campus').textContent=label
+  scheduleSlide()
+  const options={
+    duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1050,
+    easing:'cubic-bezier(.65,0,.25,1)',fill:'both'
+  }
+  const frame=x=>({transform:'translate3d('+x+'%,0,0)'})
+  const outgoing=current.animate([frame(0),frame(-100*step)],options)
+  const entering=incoming.animate([frame(100*step),frame(0)],options)
+  await Promise.all([outgoing.finished,entering.finished])
+  current.remove()
+  entering.cancel()
+  sliding=false
+  if(pendingStep){
+    const next=pendingStep
+    pendingStep=0
+    rotate(next)
+  }
+}
+const demoBoxes=[...document.querySelectorAll('.pass input')]
+function updateDemo(){
+  const count=demoBoxes.filter(box=>box.checked).length
+  $('#demoCount').textContent=count+' / 3'
+  $('#demoStatus').textContent=['Not started','In progress','In progress','Ready ✓'][count]
+  $('.rail div').style.width=count/3*100+'%'
+  $('.pass').classList.toggle('complete',count===3)
+  $('#demoHint').textContent=['Check a document to start','Two documents left','Tick the last item to finish','All documents ready'][count]
+}
+demoBoxes.forEach(box=>box.onchange=updateDemo)
+updateDemo()
+let slideTimer
+function scheduleSlide(){
+  clearTimeout(slideTimer)
+  if(document.hidden||access.open||$('#intro').hidden)return
+  slideTimer=setTimeout(()=>rotate(1),4000)
+}
+document.addEventListener('visibilitychange',scheduleSlide)
+access.addEventListener('close',scheduleSlide)
+scheduleSlide()
+$('#prev').onclick=()=>rotate(-1)
+$('#next').onclick=()=>rotate(1)
 auth.onsubmit=e=>{
   e.preventDefault()
   run(async()=>{
-    token=(await api(e.submitter.value,'POST',Object.fromEntries(new FormData(auth)))).token
+    token=(await api(submitAuth.value,'POST',Object.fromEntries(new FormData(auth)))).token
     sessionStorage.token=token
+    window.scrollTo(0,0)
     auth.reset()
   })
 }
@@ -74,7 +194,7 @@ editor.onsubmit=e=>{
   },'Opportunity saved')
 }
 let selected, tab='Discover', query='', when='upcoming', school=''
-const filters=$('#filters'), dialog=$('dialog')
+const filters=$('#filters'), dialog=$('#filters').closest('dialog')
 $('#close').onclick=()=>dialog.close()
 filters.onsubmit=e=>{
   e.preventDefault()
@@ -280,6 +400,9 @@ function renderBoard(list){
 }
 function render(){
   $('#intro').hidden=true
+  clearTimeout(slideTimer)
+  $('header').hidden=false
+  if(access.open)access.close()
   $('#board').hidden=false
   const account=$('#account'),nav=$('nav'),actions=$('#actions'),admin=data.role==='coordinator'
   account.textContent=data.username
@@ -367,10 +490,6 @@ function render(){
 function detail(panel,o){
   const a=o.application,path='opportunities/'+o.id
   image(panel,o)
-  const credit=add(panel,'a','Photo credits ↗','credit')
-  credit.href='/photos/credits.html#p'+photoId(o)
-  credit.target='_blank'
-  credit.rel='noopener'
   add(panel,'h2',o.title)
   add(panel,'div','Due '+date(o).toLocaleDateString('en-GB',{dateStyle:'long'})+'  ·  '+due(o))
   if(o.imported)sourceInfo(panel,o)

@@ -1,16 +1,48 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>atlas. — Scholarship planner</title>
-<link rel="stylesheet" href="/style.css?v=drag3">
-<header><strong>atlas.</strong><nav></nav><span id="account"></span></header>
-<main>
-<section id="intro"><div><small>SCHOLARSHIP PLANNER</small><h1>Keep every deadline in sight.</h1>
-<p>Save scholarships, track documents and see what’s ready.</p>
+<script>
+try {
+  document.documentElement.dataset.theme=localStorage.getItem('atlas.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
+} catch {}
+</script>
+<link rel="stylesheet"  href="/style.css?v=themes8">
+<dialog id="access" aria-labelledby="accessTitle">
+<button id="dismiss" aria-label="Close">×</button><h2 id="accessTitle">Sign in</h2>
 <form id="auth">
 <label>Username<input name="username" required pattern="[A-Za-z0-9_.\-]{3,40}" title="3–40 letters, numbers, dots, underscores or hyphens"></label>
 <label>Password<input name="password" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters"></label>
-<button value="login">Sign in</button> <button value="register" class="light">Register as student</button>
-</form></div><div class="cover"><a class="credit" href="/photos/credits.html#p140" target="_blank" rel="noopener">Photo credits ↗</a></div></section>
+<button id="submitAuth" value="login">Sign in</button><div id="feedback" role="status"></div>
+<button type="button" id="switchAuth" class="link">Register as student</button></form></dialog>
+<header hidden><strong>atlas.</strong><nav></nav><button type="button" class="themeSwitch" aria-label="Switch to dark theme"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g></svg></button><span id="account"></span></header>
+<main><section id="intro">
+<div class="vista"><picture><source id="portrait" media="(max-width:850px)" srcset="/photos/scene-0-sm.webp"><img id="scene" src="/photos/scene-0.webp" alt="Graduates throwing their caps into the air" fetchpriority="high"></picture>
+<div class="top"><a class="logo" href="#intro">atlas.</a><a href="#programs">Scholarships</a><a href="#guide">How it works</a>
+<button type="button" class="themeSwitch" aria-label="Switch to dark theme"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g></svg></button><button data-entry="login" class="plain">Sign in</button><button data-entry="register">Get started <span>↗</span></button></div>
+<div class="hero"><div class="pitch"><div class="eyebrow">Scholarship planner</div>
+<h1>Keep every<br>deadline<br><em>in sight.</em></h1>
+<p>Discover scholarships, organise your documents and know when you’re ready to apply.</p>
+<button data-entry="register">Create my plan <span>→</span></button></div>
+<section class="pass" aria-label="Interactive checklist example">
+<div class="passTop"><span>✳ &nbsp; TRY THE PLANNER</span><span>DEMO</span></div>
+<h2>Future Engineers Grant</h2>
+<div class="progressText"><span id="demoStatus" aria-live="polite">In progress</span><span id="demoCount">2 / 3</span></div>
+<div class="rail"><div></div></div>
+<label><input type="checkbox" checked><span>Transcript</span></label>
+<label><input type="checkbox" checked><span>Project outline</span></label>
+<label><input type="checkbox"><span>Personal statement</span></label>
+<div class="tear"><span id="demoHint">Tick the last item to finish</span></div>
+</section></div>
+<div class="sceneNav"><div><button id="prev" aria-label="Previous campus">←</button><button id="next" aria-label="Next campus">→</button></div>
+<span id="slideNum">01 / 06</span><span id="campus">Graduation day</span></div></div>
+<section id="programs"><div class="eyebrow">Explore the directory</div><h2>Featured <em>scholarships.</em></h2><div class="tiles"><a href="https://www.sydney.edu.au/scholarships/e/honours-scholarship.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/132.webp" alt=""><small>University of Sydney · Australia</small><h3>University of Sydney Honours Scholarship <span>↗</span></h3></a><a href="https://www.auckland.ac.nz/en/study/scholarships-and-awards/find-a-scholarship/the-jackson-family-foundation-scholarship-750-all.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/14.webp" alt=""><small>University of Auckland · New Zealand</small><h3>The Jackson Family Foundation Scholarship <span>↗</span></h3></a><a href="https://www.sydney.edu.au/scholarships/d/the-william-cooper-and-nephews--scholarship.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/147.webp" alt=""><small>University of Sydney · Australia</small><h3>The William Cooper and Nephews&#x27; Scholarship <span>↗</span></h3></a></div><p>Check the university website for current dates and requirements.</p></section>
+<section id="guide"><h2>How it <em>works.</em></h2><div class="tiles">
+<div><b>01</b><h3>Discover programs</h3><p>Search by university or country and filter by deadline.</p></div>
+<div><b>02</b><h3>Build your shortlist</h3><p>Save scholarships to My plan and see your next deadline first.</p></div>
+<div><b>03</b><h3>Check your documents</h3><p>Tick off each required document to move your application to Ready.</p></div></div>
+<button data-entry="register">Start planning <span>→</span></button></section>
+<footer><a href="#intro" class="logo">atlas.</a><a href="/photos/credits.html">Credits</a><a href="#intro">Back to top ↑</a></footer>
+</section>
 <section hidden id="board"><div class="bar"><h1 id="heading"></h1><span id="summary"></span><div id="actions"></div></div>
 <dialog><form id="filters"><h2>Preferences</h2>
 <label>Program, university or country<input name="query" type="search"></label>
@@ -27,4 +59,4 @@
 <button>Save opportunity</button> <button type="button" class="light" id="cancel">Cancel</button></form>
 <div id="cards"></div></section>
 <div role="status" id="notice"></div>
-</main><script type="module" src="/app.js?v=drag3"></script></html>
+</main><script type="module" src="/app.js?v=themes8"></script></html>
