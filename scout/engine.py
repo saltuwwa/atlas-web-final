@@ -12,7 +12,6 @@ from scraper.repository import snapshot
 from .db import Finding, Mission, Run
 from .domain import Criteria, eligibility, match, now, tasks, schedule
 from .context import build
-from .tools import Search, plan
 from .sources import approved
 
 
@@ -184,68 +183,106 @@ def execute(run_id):
 
 
 def research(db, run_id):
+    """One bounded run through the Atlas lifecycle (see scout.agent.STAGES)."""
+    from . import agent
+    from .provider import Bedrock
+
     end = time.monotonic() + maximum()
     run = db.get(Run, run_id)
     if not run or not run.slot:
         return
     mission = db.get(Mission, run.mission)
-    context = build(db, mission.student, "research")
-    person = context["student"]
-    c = Criteria(**mission.criteria)
-    if not record(
-        db, run_id, "Loaded profile and reviewed mission criteria", "context"
-    ):
+    uid = mission.student
+
+    # LOAD_CONTEXT: task-specific view; no credentials or other students' rows.
+    context = build(db, uid, "research")
+    context["saved"] = build(db, uid, "plan")["saved"]
+    ws = agent.Workspace(
+        db=db,
+        uid=uid,
+        mission=mission,
+        person=context["student"],
+        criteria=Criteria(**mission.criteria),
+        context=context,
+    )
+    if not record(db, run_id, "Loaded your profile, goals and saved applications", "LOAD_CONTEXT"):
         return
-    tools = plan(c)
+
+    # REVIEW_GOALS
+    c = ws.criteria
+    focus = [*c.preferred_countries, *c.institutions, *c.interests, c.period, c.kind]
     if not record(
         db,
         run_id,
-        "Selected catalogue filters: " + ", ".join(f.__name__ for f in tools),
-        "selection",
+        "Reviewed goal: " + (", ".join(x for x in focus if x) or mission.title),
+        "REVIEW_GOALS",
     ):
         return
-    saved = set(
-        db.scalars(select(Application.opportunity).filter_by(student=mission.student))
-    )
-    previous = {
-        f.opportunity: f
-        for f in db.scalars(select(Finding).filter_by(mission=mission.id))
+
+    # IDENTIFY_INFORMATION_GAPS
+    ws.saved = set(db.scalars(select(Application.opportunity).filter_by(student=uid)))
+    ws.previous = {
+        f.opportunity: f for f in db.scalars(select(Finding).filter_by(mission=mission.id))
     }
+    missing = agent.gaps(ws)
+    if not record(
+        db,
+        run_id,
+        "Information gaps: " + ("; ".join(missing) or "none"),
+        "IDENTIFY_INFORMATION_GAPS",
+    ):
+        return
+
+    # PLAN_ACTIONS: Bedrock proposes when enabled; otherwise the labelled rule plan.
+    proposal, mode = Bedrock().plan_actions(agent.summary(ws, missing))
+    if proposal is None:
+        proposal, mode = agent.rules(ws, missing), "Local rules (" + mode + ")"
+    else:
+        mode = "Bedrock"
+    if not record(
+        db, run_id, f"Planned {len(proposal.actions)} actions · {mode}", "PLAN_ACTIONS"
+    ):
+        return
+
+    # SELECT_TOOLS: Python validates names, inputs, permissions and budget.
+    accepted, refused = agent.validate(proposal)
+    message = "Selected tools: " + ", ".join(t.name for t, _ in accepted)
+    if refused:
+        message += ". Refused: " + ", ".join(f"{r['tool']} ({r['reason']})" for r in refused)
+    if not record(db, run_id, message, "SELECT_TOOLS"):
+        return
+
+    # EXECUTE_TOOLS
     query = (
         select(Opportunity)
         .where(Opportunity.import_key.is_not(None))
         .order_by(Opportunity.id)
     )
-    rows = db.scalars(query).all()
-    if not record(db, run_id, f"Loaded {len(rows)} shared catalogue records"):
-        return
-    found, rejected, sources, stale = {}, 0, set(), set()
-    for o in rows:
-        if time.monotonic() > end:
-            raise TimeoutError()
-        try:
-            source = o.discovery["source"]
-            request = Search(criteria=c, category=source["opportunity_type"])
-            if o.id in context["dismissed"]:
-                continue
-            if o.id not in saved and not any(tool(request) for tool in tools):
-                stale.add(o.id)
-                continue
-            item = evaluate_row(person, c, o, o.id in saved)
-            if not item and o.id in previous:
-                stale.add(o.id)
-            sources.add(source["source_name"])
-            if item:
-                found[o.id] = item
-        except (ValueError, KeyError, TypeError):
-            rejected += 1
+    ws.rows = db.scalars(query).all()
+    calls = []
+    for tool, data in accepted:
+        result, seconds = agent.call(tool, data, ws, end)
+        calls.append(dict(tool=tool.name, seconds=seconds))
+        if not record(
+            db,
+            run_id,
+            f"{tool.name}: " + _describe(result),
+            "EXECUTE_TOOLS",
+        ):
+            return
+
+    # VERIFY_RESULTS: evaluate_row already refused unapproved providers.
+    rejected, sources = ws.rejected, ws.sources
     if not record(
         db,
         run_id,
-        f"Compared requirements across {len(sources)} sources. Skipped {rejected} invalid records",
-        "eligibility",
+        f"Verified evidence across {len(sources)} official sources. "
+        f"Skipped {rejected} invalid records",
+        "VERIFY_RESULTS",
     ):
         return
+
+    # UPDATE_MEMORY: findings are this student's episodic memory of recommendations.
     mission = db.get(Mission, mission.id, populate_existing=True, with_for_update=True)
     if not mission or not mission.active:
         return
@@ -263,9 +300,11 @@ def research(db, run_id):
             .with_for_update()
         )
     }
-    for oid in stale.intersection(previous):
-        previous[oid].relevant = False
-    for oid, item in found.items():
+    # UPDATE_RECOMMENDATIONS
+    for oid in ws.stale.intersection(previous):
+        if oid not in ws.found:
+            previous[oid].relevant = False
+    for oid, item in ws.found.items():
         old = previous.get(oid)
         if not old:
             db.add(Finding(mission=mission.id, opportunity=oid, snapshot=item))
@@ -284,7 +323,14 @@ def research(db, run_id):
         if delta and not old.ignored:
             old.change, old.unread = delta, True
             changes.append(dict(id=oid, fields=delta))
-    todo = [t for t in roadmap(db, mission.student) if not t["done"]]
+    run.events = [
+        *run.events,
+        _event(f"Stored {len(new)} new and {len(changes)} changed recommendations", "UPDATE_MEMORY"),
+        _event("Retired recommendations that no longer match", "UPDATE_RECOMMENDATIONS"),
+    ]
+
+    # GENERATE_BRIEF: built only from stored, source-linked records.
+    todo = [t for t in roadmap(db, uid) if not t["done"]]
     latest = db.scalar(
         select(Run)
         .where(Run.mission.is_(None), Run.status != "running")
@@ -292,17 +338,44 @@ def research(db, run_id):
     )
     incomplete = latest and latest.status != "completed"
     run.brief = dict(
-        checked=len(rows),
+        checked=len(ws.rows),
         sources=sorted(sources),
         new=new,
         changes=changes,
         catalogue_status=latest.status if latest else "local",
         next_task=todo[0] if todo else None,
         rejected=rejected,
+        planner=mode,
+        gaps=missing,
+        tools=calls,
+        refused=refused,
+        newly_eligible=ws.notes.get("newly_eligible", []),
+        deadline_changes=ws.notes.get("deadline_changes", []),
+        urgent_tasks=ws.notes.get("urgent_tasks", []),
     )
-    mission.last_at, mission.next_at = now(), schedule(person)
+    run.events = [*run.events, _event("Generated your personal brief", "GENERATE_BRIEF")]
+
+    # SCHEDULE_NEXT_RUN
+    mission.last_at, mission.next_at = now(), schedule(ws.person)
+    run.events = [
+        *run.events,
+        _event("Next check " + mission.next_at.strftime("%d %b %H:%M"), "SCHEDULE_NEXT_RUN"),
+    ]
     message = f"Updated preparation plan. {len(new)} new, {len(changes)} changed"
     if incomplete:
         message += ". Last catalogue refresh incomplete. Check source dates."
     finish(run, "partial" if rejected or incomplete else "completed", message)
     db.commit()
+
+
+def _event(message, operation):
+    return dict(at=now().isoformat(), message=message, status="completed", operation=operation)
+
+
+def _describe(result):
+    data = result.model_dump()
+    if "items" in data:
+        return f"{len(data['items'])} items"
+    return ", ".join(
+        f"{k} {len(v) if isinstance(v, list) else v}" for k, v in data.items()
+    )

@@ -337,3 +337,92 @@ def test_create_delete_and_limits():
     assert client.post(path + "/run", headers=h).status_code == 429
     assert client.delete(path, headers=h).status_code == 200
     assert client.get(path, headers=h).status_code == 404
+
+
+def test_registry_validation(monkeypatch):
+    from dataclasses import replace
+    from scout import agent
+
+    proposal = agent.Proposal(
+        actions=[
+            agent.Action(tool="send_email", input={"to": "prof@x"}),
+            agent.Action(tool="get_upcoming_deadlines", input={"days": 999}),
+            agent.Action(tool="identify_urgent_tasks", input={"sql": "drop"}),
+            agent.Action(tool="detect_deadline_changes"),
+        ]
+    )
+    accepted, refused = agent.validate(proposal)
+    names = [t.name for t, _ in accepted]
+    # Core comparison is always enforced, in registry order.
+    assert names == [
+        "search_opportunity_catalogue",
+        "compare_eligibility",
+        "detect_deadline_changes",
+    ]
+    assert {r["reason"] for r in refused} == {"unknown tool", "invalid input"}
+    monkeypatch.setitem(
+        agent.REGISTRY,
+        "identify_urgent_tasks",
+        replace(agent.REGISTRY["identify_urgent_tasks"], permission="write"),
+    )
+    _, refused = agent.validate(
+        agent.Proposal(actions=[agent.Action(tool="identify_urgent_tasks")])
+    )
+    assert refused == [dict(tool="identify_urgent_tasks", reason="requires student approval")]
+    monkeypatch.setenv("SCOUT_MAX_TOOL_CALLS", "1")
+    _, refused = agent.validate(
+        agent.Proposal(
+            actions=[agent.Action(tool=n) for n in ("detect_deadline_changes", "find_newly_eligible_programs")]
+        )
+    )
+    assert refused[-1]["reason"] == "tool-call budget"
+
+
+def test_lifecycle_and_planner(mission, provider, monkeypatch):
+    from scout import agent
+
+    h, mid, rid, a = mission
+    events = client.get(f"/api/scout/runs/{rid}/activity", headers=h).json()
+    stages = [e["operation"] for e in events if e["operation"] in agent.STAGES]
+    # Every stage appears, in lifecycle order (EXECUTE_TOOLS once per tool).
+    assert list(dict.fromkeys(stages)) == list(agent.STAGES)
+    brief = client.get(f"/api/scout/runs/{rid}", headers=h).json()["brief"]
+    assert brief["planner"].startswith("Local rules")
+    assert "no English test score on file" in brief["gaps"]
+    # Bedrock proposes an injected write tool; Python refuses it and still runs.
+    provider.return_value = {
+        "usage": {"inputTokens": 50, "outputTokens": 20},
+        "output": {"message": {"content": [{"text": (
+            '{"actions":[{"tool":"submit_application","input":{}},'
+            '{"tool":"detect_deadline_changes","input":{}}]}'
+        )}]}},
+    }
+    with Session(engine) as db, db.begin():
+        run_id = claim(db, db.get(Mission, mid))
+    execute(run_id)
+    run = client.get(f"/api/scout/runs/{run_id}", headers=h).json()
+    assert run["status"] in ("completed", "partial"), run["events"]
+    assert run["brief"]["planner"] == "Bedrock"
+    assert run["brief"]["refused"] == [dict(tool="submit_application", reason="unknown tool")]
+    assert [t["tool"] for t in run["brief"]["tools"]] == [
+        "search_opportunity_catalogue",
+        "compare_eligibility",
+        "detect_deadline_changes",
+    ]
+    # The prompt sent to Bedrock contains goal criteria and gap labels only.
+    sent = provider.call_args.kwargs["messages"][0]["content"][0]["text"]
+    assert "digest" not in sent and "password" not in sent
+
+
+def test_invalid_plan_falls_back(mission, provider):
+    h, mid, _, _ = mission
+    provider.return_value = {
+        "usage": {"inputTokens": 5, "outputTokens": 5},
+        "output": {"message": {"content": [{"text": '{"actions": "everything"}'}]}},
+    }
+    with Session(engine) as db, db.begin():
+        run_id = claim(db, db.get(Mission, mid))
+    execute(run_id)
+    run = client.get(f"/api/scout/runs/{run_id}", headers=h).json()
+    assert run["brief"]["planner"].startswith("Local rules (offline")
+    assert run["brief"]["new"] == [] and run["status"] in ("completed", "partial")
