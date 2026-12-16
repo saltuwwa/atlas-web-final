@@ -83,7 +83,8 @@ and the thing the demo shows. Adding a single event is secondary.
 - `httpx` is already a dependency, and scraper tests fake HTTP with `httpx.MockTransport`.
 - Schema changes go through Alembic (`migrations/versions`, head is `scout01`). `preview.py` builds SQLite with
   `Base.metadata.create_all` plus hand-written `ALTER TABLE` for older preview databases.
-- Project rules in `CLAUDE.md` apply: committed migrations are frozen (add a new revision, `/new-migration`); root
+- Project rules in `CLAUDE.md` apply: committed migrations are frozen (add a new revision, following
+  `.claude/skills/new-migration/SKILL.md`, and try it on `folio_test` before anything migrates `folio`); root
   files use the compact code style and `scout/` the black style; `.env` is never edited or printed; another student's
   resource answers 404; every feature keeps working offline; `README.md` is English and `docs/ATLAS_RU.md` Russian,
   and both are graded with the code; `docs/test-results.txt` is rewritten only by `/verify`.
@@ -143,15 +144,16 @@ scheme and host. Vercel preview deployments will not work with Google (no wildca
    straight from Google over TLS, so signature verification is not required by OpenID Connect; the builder may add it.
 4. The Google `sub` is the identity. If a user with that `google_sub` exists, use it. Otherwise create a student:
    `username` = the email's local part reduced to the existing username alphabet, with a number appended until it is
-   unique; `digest` = NULL; `email` and `google_sub` stored.
+   unique; `digest` = the argon2 hash of a random secret that is thrown away; `email` and `google_sub` stored.
 5. Redirect to `/#token=<Atlas JWT>`. The page moves the token into `sessionStorage`, removes the fragment with
    `history.replaceState`, and continues exactly as after a password login.
 
 Failure (denied consent, bad state, unverified email, Google error) redirects to `/#google_error=<code>` and the page
 shows a notice. The callback only ever redirects to fixed relative paths.
 
-A user with `digest` NULL cannot use `POST /api/login`. `routers.py: login` needs an explicit check for a missing
-digest so that it answers the usual 401 instead of failing inside `hasher.verify`.
+Such a user cannot use `POST /api/login`: no password matches the stored hash, so the endpoint answers its usual 401
+with no code change. **(call)** `digest` stays `NOT NULL`, which avoids a nullable column, a guard in `login` and a
+rebuild of the SQLite `users` table.
 
 ### 6.3 Calendar-connect flow
 
@@ -165,7 +167,8 @@ digest so that it answers the usual 401 instead of failing inside `hasher.verify
 4. Redirect to `/#calendar=connected`. The page opens the Calendar tab and finishes the pending add.
 
 Connecting a calendar does not change how the student signs in. The connected Google account may differ from the one
-used for sign-in; the Calendar tab shows which email is connected. **(call)**
+used for sign-in; the Calendar tab shows which email is connected. **(call)** Connecting a different Google account
+than the one stored starts with an empty record of added events (6.6).
 
 ### 6.4 Events and priority
 
@@ -207,8 +210,9 @@ Response shape:
 }
 ```
 
-`google` per event is `none`, `added`, or `stale` (added, but the date or title changed since). The top-level
-`google` object also carries `"reconnect": true` when access was lost (6.6).
+`google` per event is `none`, `added`, or `stale` (added, but something Atlas sent to Google has changed since: 6.6).
+The top-level `google` object also carries `"reconnect": true` when access was lost, and `"pending"`, the number of
+events the next sync would update or remove (6.6).
 
 ### 6.5 Calendar tab
 
@@ -265,21 +269,32 @@ The exact visual treatment is left to the builder, within the existing design la
   deleted event's ID as a cancelled event, so without that field a re-added event would stay invisible. This makes
   double clicks, retries and add-after-remove harmless. This path must be checked against the real API in the manual
   test, because faked HTTP cannot prove it.
-- Atlas records each added event (6.7) with a hash of its date and title. A different hash on the next
-  `GET /api/calendar` means `stale`.
+- Atlas records each added event (6.7) with a hash of everything it sent that can change: the date, the title, the
+  scholarship URL and the reminders. A different hash on the next `GET /api/calendar` means `stale`. So when she
+  changes "Remind me" in her profile, or a scrape changes the official URL, the added events become stale and the next
+  sync updates them. The link back to Atlas is left out of the hash because it depends on the host Atlas was opened
+  from. **(call)**
 - **Google mirrors Atlas, for events she added.** `POST /api/calendar/google/sync` brings Google in line with Atlas:
   every `stale` event is updated, and every recorded event whose key is no longer in her list (scholarship removed
   from her plan, document ticked as done, deadline passed for a task) is deleted from Google and from
   `calendar_events`. It never adds anything. The page calls it once each time Atlas opens for a signed-in student
   with a connected calendar, and again when the Calendar tab opens. If it changed something she sees a short notice,
   for example "2 events updated in Google Calendar".
+- One sync request handles at most 25 events, the same limit and for the same reason as "add" (below): updates first,
+  then removals. It answers `{"updated": n, "removed": n, "more": bool}`. The page calls it again while `more` is true
+  and stops at the first failed call, so one page open never repeats an oversized request. **(call)**
 - Every event description ends with a line saying dates can change and linking back to Atlas.
 - Access tokens are not stored. Each request that talks to Google exchanges the refresh token for a fresh one.
 - `invalid_grant` from Google (revoked, or expired — refresh tokens last 7 days while the Google app is in "Testing")
   marks the connection as needing reconnection: the unusable token is erased, the `calendar_events` rows are kept, and
   the request answers `409`. `GET /api/calendar` then reports `"connected": false, "reconnect": true` and the page
   shows the Reconnect line. After reconnecting, the sync runs and catches up.
-- A `404`/`410` on delete counts as removed.
+- The rows are kept only for the same Google account. If the account she connects has a different email from the
+  stored one (a reconnect or a switch; `login_hint` is only a hint), the callback deletes her `calendar_events` rows:
+  those events are in the other calendar, where Atlas leaves them as it does on Disconnect, and every event shows
+  `Add` again. **(call)**
+- A `404`/`410` on delete counts as removed. A `404`/`410` on update means the recorded event is not in this calendar,
+  so it is inserted again under the same ID.
 - All Google calls go through one small module using `httpx` with a 10 s timeout, so tests can swap the transport.
 - A single "add all" request handles at most 25 events; the page sends further batches. This keeps each request within
   Vercel's function time limit.
@@ -290,7 +305,6 @@ The exact visual treatment is left to the builder, within the existing design la
 
 | Column | Change |
 |---|---|
-| `digest` | becomes nullable |
 | `email` | new, nullable |
 | `google_sub` | new, nullable, unique |
 
@@ -311,12 +325,11 @@ The exact visual treatment is left to the builder, within the existing design la
 | `student` | FK `users.id` on delete cascade, part of PK |
 | `key` | `d-…` / `t-…`, part of PK |
 | `event_id` | Google event ID |
-| `digest` | hash of the date and title that were sent |
+| `digest` | hash of what was sent: date, title, scholarship URL, reminders (6.6) |
 | `synced` | timestamp with time zone |
 
 `preview.py` must keep working on SQLite, including older preview databases. New columns follow its existing `ALTER`
-pattern. SQLite cannot drop `NOT NULL` with `ALTER TABLE`, so for an older preview database the `users` table has to
-be rebuilt in `prepare_preview()` to make `digest` nullable.
+pattern; no table rebuild is needed because `digest` keeps `NOT NULL` (6.2).
 
 ### 6.8 API summary
 
@@ -329,7 +342,7 @@ be rebuilt in `prepare_preview()` to make `digest` nullable.
 | `DELETE /api/google` | Bearer | Delete the stored token and `calendar_events` rows; revoke at Google (see below) |
 | `GET /api/calendar` | Bearer | Events with priority and Google state |
 | `POST /api/calendar/google` | Bearer | Body `{"keys":[…]}` (max 25). Adds or updates; returns per-key result |
-| `POST /api/calendar/google/sync` | Bearer | Updates stale events and removes leftovers (6.6); returns counts |
+| `POST /api/calendar/google/sync` | Bearer | Updates stale events and removes leftovers (6.6), at most 25 per request; returns counts and `more` |
 | `DELETE /api/calendar/google/{key}` | Bearer | Removes that event from Google |
 
 Disconnecting always leaves already-created events in the student's Google Calendar. If she reconnects later and
@@ -353,6 +366,10 @@ of `credentials.json` in the project root, if that file exists; otherwise Google
 runs work with the already-downloaded file and no change to `.env`. Vercel has no such file (it is gitignored), so the
 two variables must be set in the Vercel project.
 
+`.dockerignore` must list `credentials.json`, as `.gitignore` does. The Dockerfile copies the whole project into the
+image, so without that line the client secret would sit in an image layer, and Docker runs, tests included, would
+turn Google on by themselves. In Docker, Google is on only when the two variables are passed through `compose.yaml`.
+
 The key that encrypts refresh tokens is derived from `JWT_SECRET` (SHA-256 with a fixed label), so there is no extra
 secret to manage. Changing `JWT_SECRET` makes stored tokens unreadable, which is handled like a revoked token:
 the student reconnects. **(call)**
@@ -370,7 +387,8 @@ page; test users added while the app is in Testing.
   bar immediately.
 - Identity is the Google `sub`, never the email. Unverified emails are rejected.
 - Refresh tokens are encrypted at rest, never returned by any endpoint and never logged.
-- `credentials.json` stays gitignored and is never served: it sits outside `static/`.
+- `credentials.json` stays gitignored and dockerignored, so it reaches neither the repository nor the Docker image,
+  and is never served: it sits outside `static/`.
 - `calendar.events` is the only calendar scope. Atlas never calls a read endpoint on the student's calendar.
 - The connect flow takes the user ID from the signed state, not from anything the browser can alter.
 - Every calendar endpoint works only on the caller's own applications and rows.
@@ -382,6 +400,9 @@ page; test users added while the app is in Testing.
   expires every 7 days; the Reconnect line covers that. Publishing ("Audience → Publish app") would lift both limits
   but shows a "Google hasn't verified this app" warning for the calendar permission; that is a later decision.
 - No background sync: when a deadline changes, the event in Google stays wrong until she next opens Atlas.
+- Atlas does not read her calendar, so it cannot see an event she deleted in Google by hand. Atlas still shows it as
+  added, and the next update of that event (a changed date, title, URL or reminder) puts it back, because updates send
+  `status: "confirmed"`. To drop an event for good she uses Remove in Atlas. **(call)**
 - The session token lives in `sessionStorage`, so the Google redirect must stay in the same tab.
 
 ## 9. Testing
@@ -396,7 +417,11 @@ Automated (pytest, Google faked with `httpx.MockTransport`; no network):
 - Google add: creates one event; adding again does not duplicate (409 → update with `status: "confirmed"`); remove
   tolerates 404/410; foreign keys 404; a batch above 25 keys is rejected.
 - Google sync: a changed deadline is updated; events of an unsaved scholarship and of a ticked document are deleted;
-  nothing new is ever added; `invalid_grant` marks the connection for reconnection, keeps the rows and returns 409.
+  nothing new is ever added; `invalid_grant` marks the connection for reconnection, keeps the rows and returns 409;
+  a changed "Remind me" list or scholarship URL makes an added event stale and the sync updates it; more than 25
+  pending changes are handled 25 per request with `more` true; an update answered 404 inserts the event again.
+- Reconnecting with the same Google account keeps the record and the sync catches up; connecting a different account
+  clears it, so every event shows `Add` again.
 - Disconnect leaves events untouched at Google and forgets them in Atlas.
 - Stored refresh token is not plaintext; no endpoint returns it.
 - With no Google credentials: `/api/config` says false, Google endpoints 404, the existing suite still passes. Tests
@@ -407,8 +432,8 @@ and on a narrow screen; add one, add all, automatic update after changing a dead
 unsaving, remove then add again (the cancelled-event case), reconnect, disconnect; the events really appear in Google
 Calendar with a 09:00 reminder.
 
-After the build, `/verify` records the real test run in `docs/test-results.txt`, and the `docs-consistency-checker`
-and `security-reviewer` agents are run before merge.
+After the build, the owner runs `/verify` (only the user can start it), which records the real test run in
+`docs/test-results.txt`, and the `docs-consistency-checker` and `security-reviewer` agents are run before merge.
 
 ## 10. Deployment
 
@@ -445,6 +470,12 @@ First users: the owner only, for now. Classmates or examiners can be added later
 7. Client ID and secret are read from environment variables, else from `credentials.json` (6.9).
 8. The token-encryption key is derived from `JWT_SECRET` instead of being a separate variable (6.9).
 9. An "add" request is limited to 25 events; the page sends more requests if needed (6.6).
+10. A sync request has the same 25-event limit and reports `more`; the page repeats it until done (6.6).
+11. An added event counts as stale when its date, title, scholarship URL or reminders change, not the Atlas link (6.6).
+12. Connecting a different Google account clears the record of added events; the old calendar keeps its events (6.6).
+13. An event she deleted by hand in Google can come back on its next update; Atlas does not read her calendar to find
+    out (section 8).
+14. Accounts created by Google sign-in get an unusable password hash instead of a NULL `digest` (6.2).
 
 ## 13. Left to the builder
 

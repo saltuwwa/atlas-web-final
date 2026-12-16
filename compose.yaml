@@ -23,6 +23,9 @@ services:
       DATABASE_URL: postgresql+psycopg://postgres:${DB_PASSWORD}@db/folio
       TEST_DATABASE_URL: postgresql+psycopg://postgres:${DB_PASSWORD}@db/folio_test
       SCRAPER_OWNER_ID: ${SCRAPER_OWNER_ID:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
       AWS_REGION: ${AWS_REGION:-}
       AWS_PROFILE: ${AWS_PROFILE:-}
       BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-}
