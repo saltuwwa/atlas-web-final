@@ -23,12 +23,17 @@
 
 ## 2. Архитектура
 
+Структура репозитория: `main.py` (сборка FastAPI-приложения, точка входа для Uvicorn, Docker и Vercel), `api/` (маршруты:
+`auth.py`, `planner.py`, `google.py`, а также `services.py`, `schemas.py`, `readiness.py`), `db/` (`models.py`, Alembic,
+`seed.py`, `preview.py`, `init.sql`), `scout/` (агент), `scraper/` (сборщик), `web/` (клиент), `tests/`, `deploy/`
+(`Dockerfile`, `setup.sh`, `start.sh`; `compose.yaml` остаётся в корне).
+
 ```mermaid
 flowchart LR
   subgraph Browser["Браузер · HTML/CSS/vanilla JS (fetch, async/await)"]
-    Today & Discover & Plan["My plan · Kanban"] & AtlasTab["Atlas"] & Profile
+    Today & Discover & Plan["My plan · Kanban"] & Cal["Calendar"] & AtlasTab["Atlas"] & Profile
   end
-  Browser -->|JWT Bearer| API["FastAPI · routers.py + scout/api.py"]
+  Browser -->|JWT Bearer| API["FastAPI · api/ + scout/api.py"]
   API --> Ctx["scout/context.py\nContext Builder"]
   API --> Mentor["scout/mentor.py\nдиалог, предложения с подтверждением"]
   API -->|BackgroundTasks| Engine
@@ -52,6 +57,20 @@ flowchart LR
 
 «Один агент на студента» — **логический**: нет отдельного процесса на человека. Один общий движок, изолированный контекст
 (`Workspace`) на каждый прогон, состояние — в PostgreSQL.
+
+### Календарь, вход через Google и Google Calendar (`api/google.py`)
+
+Вкладка **Calendar** показывает дедлайны сохранённых стипендий и дни, когда пора начинать каждый незакрытый документ:
+месячная сетка (полоса от первой даты начала до дедлайна) и список по срочности («Act now» ≤ 7 дней до дедлайна или
+≤ 3 дней до начала, «Coming up», «Later», «Passed»). Кнопка **Continue with Google** создаёт студента по Google `sub`
+(не по email; неподтверждённый email отклоняется). Доступ к календарю запрашивается отдельно, при первом нажатии
+«Add to Google Calendar», и только с правом `calendar.events`. События — на весь день, с напоминаниями в 09:00 из
+профиля; ID события детерминирован, поэтому повторное добавление не создаёт дублей. При каждом открытии Atlas
+изменённые даты обновляются в Google, а лишние события (стипендия убрана из плана, документ готов) удаляются.
+Это касается только событий, которые студент сам добавил: нажимая «Add», он разрешает Atlas потом обновлять и
+удалять это событие. Чужие события Atlas не видит и не трогает.
+Refresh token хранится зашифрованным (Fernet, ключ выводится из `JWT_SECRET`). Без `GOOGLE_CLIENT_ID` /
+`GOOGLE_CLIENT_SECRET` (или `credentials.json`) кнопки Google скрыты, а календарь работает как обычно.
 
 ---
 
@@ -158,11 +177,15 @@ erDiagram
   scout_missions ||--o{ scout_runs : "history"
   scout_missions ||--o{ scout_findings : "recommendations"
   opportunities ||--o{ scout_findings : ""
+  users ||--o| google_tokens : "student (PK)"
+  users ||--o{ calendar_events : "student"
   users {
     int id PK
     string username UK
     string digest "Argon2"
     string role
+    string email
+    string google_sub UK
   }
   opportunities {
     int id PK
@@ -227,10 +250,25 @@ erDiagram
     jsonb result
     jsonb metrics
   }
+  google_tokens {
+    int student PK,FK
+    string email
+    string refresh_token "Fernet, NULL = Reconnect"
+    string scopes
+    timestamptz created
+  }
+  calendar_events {
+    int student PK,FK
+    string key PK "d-… / t-…"
+    string event_id
+    string digest
+    timestamptz synced
+  }
 ```
 
 Уникальные ограничения из исходного задания сохранены: `UNIQUE(applications.student, opportunity)` — одна заявка на программу;
-`UNIQUE(checklist_items.opportunity, label)`. Миграции: `migrations/versions/initial.py → discovery.py → board.py → scout01_scout.py`.
+`UNIQUE(checklist_items.opportunity, label)`. Миграции: `db/migrations/versions/initial.py → discovery.py → board.py → scout01_scout.py → google01_google.py`.
+`google01` добавляет `users.email`, `users.google_sub` (уникальный), таблицы `google_tokens` и `calendar_events`.
 
 ---
 
@@ -381,6 +419,8 @@ LLM — надстройка, а не зависимость:
   приложении. Агент **не может**: писать письма, связываться с профессорами, подавать заявки, загружать документы, платить,
   создавать аккаунты, удалять заявки — таких инструментов нет в реестре, а любое не-`read` действие отклоняется.
 - Пароли — Argon2; JWT HS256 с `exp`/`sub`, секрет ≥ 32 символов обязателен при старте.
+- Google: `state` подписан и привязан к браузеру HttpOnly-cookie; токен Atlas возвращается во фрагменте URL и сразу
+  убирается из адреса; страница принимает его, только если вход через Google начат в этой же вкладке. Refresh token зашифрован и не возвращается ни одним маршрутом. Atlas не читает календарь студента.
 
 ---
 
@@ -427,7 +467,8 @@ LLM — надстройка, а не зависимость:
 сборка контекста; разбор цели (EN/RU/KZ); невалидный JSON от LLM; запрещённые/неизвестные инструменты; инъекция в предложении
 плана; отсутствие учётных данных AWS (`NoCredentialsError`), таймаут провайдера, дневной бюджет, кэш; дубли прогонов; восстановление
 после зависшего прогона; планировщик `--all`; дедупликация находок и обновлений; изменение дедлайна; отклонение программы;
-приемлемость с неизвестными данными; доказательства источника; задачи подготовки и запас времени; scraper.
+приемлемость с неизвестными данными; доказательства источника; задачи подготовки и запас времени; scraper; вход через Google, календарь и запись в Google Calendar (Google
+подменён `httpx.MockTransport`, сети нет).
 
 **Браузерный тест** (`tests/atlas-browser.cjs`, Playwright + Chrome, БД `atlas_demo`) — все 12 шагов §20 пройдены:
 регистрация → онбординг → профиль → первый прогон → реальные рекомендации (UTokyo, Kyoto) → сохранение → задачи подготовки →
@@ -452,6 +493,8 @@ DATABASE_URL=.../atlas_demo CHROME_PATH=<путь к chrome> node tests/atlas-br
 - Logout — клиентский (токен удаляется из sessionStorage); JWT живёт 4 часа, серверного отзыва нет.
 - Диалог с Atlas — набор распознаваемых намерений, а не свободная беседа; это осознанно: каждый ответ опирается на данные.
 - Планировщик в compose — простой цикл с `sleep`; для продакшена лучше системный cron / облачный планировщик.
+- Google-приложение в режиме Testing: войти могут только добавленные тестовые пользователи, refresh token живёт 7 дней
+  (затем «Reconnect»). События в Google обновляются только когда студент открывает Atlas, фоновой синхронизации нет.
 
 ---
 
@@ -473,20 +516,20 @@ DATABASE_URL=.../atlas_demo CHROME_PATH=<путь к chrome> node tests/atlas-br
 
 | Требование | Где | Статус |
 |---|---|---|
-| CRUD возможностей координатором | `routers.py` POST/PUT/DELETE `/api/opportunities` | ✅ |
+| CRUD возможностей координатором | `api/planner.py` POST/PUT/DELETE `/api/opportunities` | ✅ |
 | Сохранённые заявки студента, одна на программу | `models.Application` `UNIQUE(student, opportunity)`; `POST /opportunities/{id}/save` | ✅ |
 | Персональный чек-лист документов | `checklist_items`, `completed`, `PUT /applications/{aid}/{iid}` | ✅ |
-| Обязательные документы / индикатор готовности | `readiness.py`, `services.py` | ✅ |
+| Обязательные документы / индикатор готовности | `api/readiness.py`, `api/services.py` | ✅ |
 | Отслеживание дедлайнов | planner, Today, напоминания 30/14/7/3/1 | ✅ |
-| Kanban | `PUT /applications/{aid}/stage`, `static/app.js` | ✅ |
+| Kanban | `PUT /applications/{aid}/stage`, `web/app.js` | ✅ |
 | Проверка владельца на бэкенде | все запросы с `student == uid`; 404 для чужого | ✅ |
 | Роли | `services.check(user, role)` | ✅ |
 | Регистрация / вход / выход | `/api/register`, `/api/login`, клиентский logout | ✅ (logout клиентский) |
 | JWT | PyJWT HS256, `exp`, `sub` обязательны | ✅ |
 | Argon2 | `argon2-cffi` `PasswordHasher` | ✅ |
-| PostgreSQL + SQLAlchemy 2 + Alembic | `models.py`, `scout/db.py`, `migrations/` | ✅ |
-| Pydantic v2 | `schemas.py`, `scout/domain.py`, `scout/agent.py` | ✅ |
-| HTML/CSS/vanilla JS, fetch, async/await | `static/` | ✅ |
+| PostgreSQL + SQLAlchemy 2 + Alembic | `db/models.py`, `scout/db.py`, `db/migrations/` | ✅ |
+| Pydantic v2 | `api/schemas.py`, `scout/domain.py`, `scout/agent.py` | ✅ |
+| HTML/CSS/vanilla JS, fetch, async/await | `web/` | ✅ |
 | Автотесты | 50 pytest + браузерный | ✅ |
 | Интеграция скрапера | `scraper/`, `scout/sources.py`, `scout.run --refresh-catalogue` | ✅ |
 | Работа без LLM | см. §10 | ✅ |

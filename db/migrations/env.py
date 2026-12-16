@@ -1,5 +1,5 @@
 from alembic import context
-from models import engine, Base
+from db.models import engine, Base
 
 import scout.db
 with engine.connect() as connection:

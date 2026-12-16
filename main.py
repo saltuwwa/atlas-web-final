@@ -1,8 +1,11 @@
 import os
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
-from routers import router
+from api.auth import router as auth
+from api.planner import router as planner
+from api.google import router as google
 from scout.api import router as scout
 
 app=FastAPI(title="Scholarship planner")
@@ -18,6 +21,8 @@ async def vercel_oidc(request: Request, call_next):
     return await call_next(request)
 
 
-app.include_router(router)
+app.include_router(auth)
+app.include_router(planner)
 app.include_router(scout)
-app.mount("/",StaticFiles(directory="static",html=True))
+app.include_router(google)
+app.mount("/",StaticFiles(directory=Path(__file__).resolve().parent/"web",html=True))

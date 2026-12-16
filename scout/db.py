@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Boolean, JSON
 from sqlalchemy.dialects.postgresql import JSONB
-from models import Base
+from db.models import Base
 
 payload = JSON().with_variant(JSONB(), "postgresql")
 stamp = DateTime(timezone=True)
