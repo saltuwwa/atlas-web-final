@@ -95,7 +95,8 @@ export async function workspace({api,add,tab,data,go,refresh}){
   function welcome(){
     page.replaceChildren()
     const box=add(page,'div','','scGoal')
-    add(box,'h1','Hey, I’m Atlas.')
+    const hello=add(box,'h1','Hey, I’m Atlas. ')
+    add(hello,'span','👋','scWave').setAttribute('aria-hidden','true')
     add(box,'p','Tell me where you want to go. I’ll look for opportunities, track deadlines and help you prepare.')
     action(box,'Let’s begin',()=>goalForm(),true)
     action(box,'Explore first',()=>go('Discover'))
