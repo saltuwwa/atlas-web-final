@@ -16,3 +16,13 @@ preview.db*
 *.log
 .env.*
 !.env.example
+
+.aws/
+**/.aws/
+*redentials*.csv
+*ccessKeys*.csv
+*.pem
+*.key
+credentials
+.env.*
+!.env.example

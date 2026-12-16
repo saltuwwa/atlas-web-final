@@ -37,7 +37,7 @@ def lock():
         yield
 
 
-def collect(client, sources, stats, limit=None, pages=3):
+def collect(client, sources, stats, limit=None, pages=3, max_details=None):
     awards = []
     for source in sources:
         start_count = len(awards)
@@ -59,6 +59,9 @@ def collect(client, sources, stats, limit=None, pages=3):
                         return awards
                     try:
                         if row.source_id not in cache:
+                            if max_details is not None and stats["details"] >= max_details:
+                                return awards
+                            stats["details"] += 1
                             cache.clear()
                             cache[row.source_id] = fetch.page(row.source_url)
                         award = source.detail(cache[row.source_id], row)

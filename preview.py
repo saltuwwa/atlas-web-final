@@ -6,6 +6,7 @@ os.chdir(Path(__file__).resolve().parent)
 os.environ["DATABASE_URL"]="sqlite:///preview.db"
 os.environ["JWT_SECRET"]=token_hex(32)
 from models import Base,engine
+import scout.db
 from sqlalchemy import event
 @event.listens_for(engine,"connect")
 def foreign_keys(connection, record):
