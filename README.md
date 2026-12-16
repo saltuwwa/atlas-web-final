@@ -48,6 +48,7 @@ buttons are hidden, and the calendar itself still works.
   `POST /api/google/connect`, `DELETE /api/google`, `GET /api/calendar`, `POST /api/calendar/google` (up to 25 keys),
   `POST /api/calendar/google/sync`, `DELETE /api/calendar/google/{key}`.
 - Refresh tokens are encrypted with a key derived from `JWT_SECRET`; the only scope requested is `calendar.events`.
+- Privacy policy for the Google consent screen: `web/privacy.html`, served at `/privacy.html` and linked from the landing page footer.
 - Design and decisions: [docs/superpowers/specs/2026-12-16-google-calendar-design.md](docs/superpowers/specs/2026-12-16-google-calendar-design.md)
 
 Deployment checklist (Vercel):
