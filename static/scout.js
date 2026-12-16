@@ -369,7 +369,9 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
     cover(bar,{source_url:f.url,title:f.title,country:f.country,university:f.institution,deadline:f.deadline})
     const text=add(bar,'div','','scText')
     const meta=add(text,'small','')
-    meta.textContent=[f.institution,left(f.deadline)].filter(Boolean).join(' · ')
+    const shut=['closed','expired'].includes(f.status)
+    meta.textContent=[f.institution,shut?'':left(f.deadline)].filter(Boolean).join(' · ')
+    if(shut){add(meta,'em','Closed','scShut');item.classList.add('shut')}
     if(f.unread&&!Object.keys(f.change).length)add(meta,'em','New')
     if(Object.keys(f.change).length)add(meta,'em','Changed')
     add(text,'h3',f.title)

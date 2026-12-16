@@ -482,3 +482,14 @@ def test_step_budget(monkeypatch):
         agent.Proposal(actions=[agent.Action(tool="identify_urgent_tasks")] * 3)
     )
     assert refused == [dict(tool="identify_urgent_tasks", reason="planning step budget")]
+
+
+def test_closed_programmes_are_not_recommended():
+    from scout.api import live
+    from scout.domain import now
+
+    today = now().date().isoformat()
+    assert live({"status": "open", "deadline": today})
+    assert not live({"status": "closed", "deadline": today})
+    assert not live({"status": "expired", "deadline": "2099-01-01"})
+    assert not live({"status": "open", "deadline": "2000-01-01"})

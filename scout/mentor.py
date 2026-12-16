@@ -50,7 +50,8 @@ def plan(db, uid, ctx=None, tasks=None):
     saved = {o.id for _, o in ctx["saved"]}
     rank = {"meets_known_requirements": 0, "needs_verification": 1}
     open_ = [(f, s) for f, s in entries if f.opportunity not in saved
-             and date.fromisoformat(s["deadline"][:10]) >= today and not s.get("archived")]
+             and date.fromisoformat(s["deadline"][:10]) >= today and not s.get("archived")
+             and s.get("status") not in ("closed", "expired")]
     open_.sort(key=lambda x: (rank.get(x[1]["eligibility"]["status"], 2), x[1]["deadline"], -len(x[1]["why"])))
     seen = set()
     for f, s in open_:
