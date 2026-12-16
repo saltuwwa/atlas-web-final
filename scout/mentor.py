@@ -70,6 +70,28 @@ def plan(db, uid, ctx=None, tasks=None):
     return steps[:3]
 
 
+def ai(question, p, entries, steps):
+    """A short, grounded reply from the LLM. Facts come only from the student's own data."""
+    import json
+    from .provider import Bedrock
+
+    context = dict(
+        question=question[:500],
+        today=now().date().isoformat(),
+        student={k: v for k, v in p.model_dump().items()
+                 if k in ("degree_level", "field", "university", "nationality", "ielts_score",
+                          "gpa", "gpa_scale", "preferred_countries", "interests", "documents") and v},
+        matches=[dict(title=e["title"], institution=e.get("institution"), deadline=e["deadline"],
+                      status=e.get("status"), eligibility=e["eligibility"]["status"],
+                      missing=e["eligibility"]["missing"][:3], unknown=e["eligibility"]["unknown"][:3],
+                      why=e["why"][:3], funding=(e.get("funding") or "")[:160])
+                 for e in entries[:6]],
+        next_steps=[dict(text=s["text"], detail=s.get("detail")) for s in steps],
+    )
+    text, mode = Bedrock().advise(json.dumps(context, ensure_ascii=False, default=str))
+    return (text[:900] if text else None), mode
+
+
 def answer(db, uid, question):
     ctx = build(db, uid, "mentor")
     p = ctx["student"]
@@ -86,7 +108,11 @@ def answer(db, uid, question):
         return {**result, "text": text, "links": links, "proposal": proposal, "steps": steps or []}
 
     def advice(intro):
-        return reply(intro, steps=plan(db, uid, ctx))
+        steps = plan(db, uid, ctx)
+        text, mode = ai(question, p, entries, steps)
+        if text:
+            return {**reply(text, steps=steps), "mode": mode}
+        return reply(intro, steps=steps)
 
     if score := re.search(r"ielts\s*[:=]?\s*(\d(?:[.,]\d+)?)", q):
         value = float(score[1].replace(",", "."))

@@ -51,7 +51,7 @@ const stages={LOAD_CONTEXT:'Reading your profile',REVIEW_GOALS:'Understanding yo
   UPDATE_MEMORY:'Updating memory',UPDATE_RECOMMENDATIONS:'Ranking matches',GENERATE_BRIEF:'Writing your brief',SCHEDULE_NEXT_RUN:'Scheduling the next check',finish:'Done'}
 function mode(value=''){
   if(value.startsWith('offline'))return 'Understood with local rules (AI off)'
-  return {bedrock:'Understood by Amazon Bedrock',gateway:'Understood by Claude via Vercel AI Gateway'}[value.replace(' cache','')]||value
+  return {bedrock:'Understood by Amazon Bedrock',gateway:'Understood by AI (Vercel AI Gateway)'}[value.replace(' cache','')]||value
 }
 function label(key){
   return labels[key]||key.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
@@ -169,6 +169,7 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
         if(r.proposal)action(row,'Confirm update',()=>refresh(()=>api('profile','PATCH',r.proposal),'Profile updated'),true)
         if(r.mission)action(row,'Review goal',()=>goalForm(null,r.mission),true)
         if(!row.children.length)row.remove()
+        if(r.mode&&!/^(Local rules|offline)/.test(r.mode))add(answer,'small',mode(r.mode),'scMode')
       }finally{send.textContent='Ask'}
     },true)
     form.onsubmit=e=>{e.preventDefault();send.click()}
