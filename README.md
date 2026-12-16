@@ -14,15 +14,7 @@
   &nbsp;·&nbsp; CSS225 Web Programming, topic 12: Scholarship Deadline Planner &nbsp;·&nbsp; Team T11, SDU University
 </p>
 
-<<<<<<< HEAD
 ---
-=======
-- `DATABASE_URL`: the PostgreSQL URL. `postgres://` and `postgresql://` are accepted. Without it the app uses
-  `POSTGRES_URL` from Vercel's Supabase integration; Supabase's `supa=` parameter is dropped, and on the
-  transaction pooler (port 6543) prepared statements are switched off.
-- `JWT_SECRET`: a random string of at least 32 characters.
-- `SCOUT_LLM_ENABLED=false` unless Bedrock credentials are configured.
->>>>>>> 0e0a88f (Read POSTGRES_URL, the name Vercel's Supabase integration now uses)
 
 ## What is atlas.?
 
