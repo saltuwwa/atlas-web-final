@@ -15,7 +15,7 @@ case "$f" in
   */migrations/versions/*.py)
     # Only committed-or-staged revisions are frozen; a revision being written now is still editable.
     if git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
-      echo "Blocked: $f is an existing Alembic revision that may already be applied. Add a new revision in migrations/versions/ instead (see the new-migration skill)." >&2
+      echo "Blocked: $f is an existing Alembic revision that may already be applied. Add a new revision in migrations/versions/ instead (routine: .claude/skills/new-migration/SKILL.md)." >&2
       exit 2
     fi ;;
 esac
