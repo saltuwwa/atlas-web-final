@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from argon2.exceptions import VerifyMismatchError
@@ -30,12 +31,28 @@ def login(data:Credentials,db=DB):
 @router.get("/planner")
 def planner(user=ME,db=DB):
     result=[]
-    for o in db.scalars(select(Opportunity).order_by(Opportunity.deadline,Opportunity.id)):
-        app=db.scalar(select(Application).filter_by(student=user.id,opportunity=o.id))
+    # Load the student's applications with the catalogue, even for unsaved programs.
+    catalogue = (select(Opportunity, Application)
+                 .outerjoin(Application, (Application.opportunity == Opportunity.id)
+                            & (Application.student == user.id))
+                 .order_by(Opportunity.deadline, Opportunity.id))
+    rows = db.execute(catalogue).all()
+    documents = defaultdict(list)
+    for doc in db.scalars(select(Item).order_by(Item.opportunity, Item.id)):
+        documents[doc.opportunity].append(doc)
+
+    completed = defaultdict(set)
+    progress = (select(Completed.application, Completed.item)
+                .join(Application, Application.id == Completed.application)
+                .where(Application.student == user.id))
+    for aid, iid in db.execute(progress):
+        completed[aid].add(iid)
+
+    for o, app in rows:
         if o.discovery and o.discovery.get("archived") and not app:
             continue
-        done=set(db.scalars(select(Completed.item).filter_by(application=app.id))) if app else set()
-        docs=items(db,o.id)
+        done = completed[app.id] if app else set()
+        docs = documents[o.id]
         source=(o.discovery or {}).get("source", {})
         status=source.get("availability") or "unknown"
         if o.deadline < datetime.now(timezone.utc).date():
