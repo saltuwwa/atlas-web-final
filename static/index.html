@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>atlas. — Scholarship planner</title>
-<link rel="stylesheet" href="/style.css?v=drag3">
-<header><strong>atlas.</strong><nav></nav><span id="account"></span></header>
+<link rel="stylesheet" href="/style.css?v=check4">
+<header><strong>atlas.</strong><nav aria-label="Planner"></nav><span id="account"></span></header>
 <main>
 <section id="intro"><div><small>SCHOLARSHIP PLANNER</small><h1>Keep every deadline in sight.</h1>
 <p>Save scholarships, track documents and see what’s ready.</p>
 <form id="auth">
-<label>Username<input name="username" required pattern="[A-Za-z0-9_.\-]{3,40}" title="3–40 letters, numbers, dots, underscores or hyphens"></label>
+<label>Username<input autocomplete="username" name="username" required pattern="[A-Za-z0-9_.\-]{3,40}" title="3–40 letters, numbers, dots, underscores or hyphens"></label>
 <label>Password<input name="password" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters"></label>
 <button value="login">Sign in</button> <button value="register" class="light">Register as student</button>
 </form></div><div class="cover"><a class="credit" href="/photos/credits.html#p140" target="_blank" rel="noopener">Photo credits ↗</a></div></section>
 <section hidden id="board"><div class="bar"><h1 id="heading"></h1><span id="summary"></span><div id="actions"></div></div>
-<dialog><form id="filters"><h2>Preferences</h2>
+<dialog aria-labelledby="preferences"><form id="filters"><h2 id="preferences">Preferences</h2>
 <label>Program, university or country<input name="query" type="search"></label>
 <label>University<select name="school"><option value="">All universities</option></select></label>
 <label>Deadline<select name="when"><option value="upcoming">Upcoming deadlines</option><option value="all">All deadlines</option><option value="open">Open only</option><option value="soon">Next 30 days</option><option value="past">Past deadlines</option></select></label>
@@ -27,4 +27,4 @@
 <button>Save opportunity</button> <button type="button" class="light" id="cancel">Cancel</button></form>
 <div id="cards"></div></section>
 <div role="status" id="notice"></div>
-</main><script type="module" src="/app.js?v=drag3"></script></html>
+</main><script type="module" src="/app.js?v=check4"></script></html>
