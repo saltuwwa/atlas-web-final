@@ -1,5 +1,18 @@
 # web-final · atlas. Scholarship Deadline Planner
 
+**Live:** https://atlas-planner-sdu.vercel.app (deployed from `main`)
+
+### Deploying on Vercel
+
+Set these Environment Variables for Production before deploying, then redeploy:
+
+- `DATABASE_URL`: the Neon or other PostgreSQL URL. `postgres://` and `postgresql://` are accepted.
+- `JWT_SECRET`: a random string of at least 32 characters.
+- `SCOUT_LLM_ENABLED=false` unless Bedrock credentials are configured.
+
+Without `DATABASE_URL` or `JWT_SECRET` the app cannot start and every page returns `500 FUNCTION_INVOCATION_FAILED`.
+Apply the schema once from a machine that can reach the database: `DATABASE_URL=... python -m alembic upgrade head`.
+
 CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
 
 ## Atlas personal agent
