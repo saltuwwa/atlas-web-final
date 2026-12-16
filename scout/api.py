@@ -309,6 +309,22 @@ def decide(mid: int, oid: int, data: Decision, uid=ME, db=DB):
     commit(db)
 
 
+@router.get("/scout/professors")
+def professors(institution: str, topic: str, uid=ME):
+    """Researchers at a university publishing on a topic (OpenAlex). Read-only."""
+    import httpx
+    from .professors import search
+
+    try:
+        return search(institution[:120], topic[:120])
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    except httpx.HTTPError:
+        raise HTTPException(502, "The research index is not answering right now. Try again in a minute.")
+
+
 @router.post("/opportunities/{oid}/verify")
 def verify(oid: int, uid=ME, db=DB):
     """Re-read the official page now and report what still matches."""
