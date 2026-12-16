@@ -458,11 +458,11 @@ function render(){
   button(account,'Sign out',logout,true)
   nav.replaceChildren()
   if(admin && tab==='Today')tab='Discover'
-  for(const title of admin?['Discover','Updates']:['Today','Discover','My plan','Scout','Profile','Updates']){
+  for(const title of admin?['Discover','Updates']:['Today','Discover','My plan','Atlas','Profile']){
     const el=add(nav,'button',title,tab===title?'active':'')
     el.onclick=()=>{tab=title;editor.hidden=true;query='';school='';when=title==='Discover'?'upcoming':'all';render()}
   }
-  const personal=['Today','Scout','Profile'].includes(tab)
+  const personal=['Today','Atlas','Profile','Preparation'].includes(tab)
   $('#board').hidden=personal
   $('#workspace').hidden=!personal
   if(personal)return workspace({api,add,tab,data,go:title=>{tab=title;render()},refresh:run})
@@ -471,8 +471,12 @@ function render(){
   filters.elements.when.value=when
   $('#summary').textContent=[query,school,updates?'Source changes & next 30 days':filters.elements.when.selectedOptions[0].textContent,'Earliest first'].filter(Boolean).join('  ·  ')
   actions.replaceChildren()
-  if(plan)viewControls(actions)
+  if(plan){
+    viewControls(actions)
+    button(actions,'Preparation',()=>{tab='Preparation';render()},true)
+  }
   if(admin)button(actions,'+ New program',()=>edit())
+  if(!admin&&tab==='Discover')button(actions,'Updates',()=>{tab='Updates';render()},true)
   if(!updates)button(actions,'Edit preferences',()=>{
     const universities=filters.elements.school
     universities.replaceChildren(new Option('All universities',''))
@@ -488,7 +492,7 @@ function render(){
     if(plan&&!o.application)return false
     if(updates)return o.changes?.length || (available(o)&&days(o)<=30)
     if(school&&o.university!==school)return false
-    if(![o.title,o.university,o.country].join(' ').toLowerCase().includes(query.toLowerCase()))return false
+    if(![o.title,o.university,o.country,o.funding,o.description].join(' ').toLowerCase().includes(query.toLowerCase()))return false
     if(when==='open')return openNow(o)
     if(when==='past')return expired(o)
     if(when==='soon')return !expired(o)&&days(o)<=30
@@ -592,6 +596,23 @@ function sourceInfo(panel,o){
   const info=add(panel,'section','','origin')
   add(info,'strong',[o.university,o.country].filter(Boolean).join(' · ')||'Imported scholarship','institution')
   if(o.funding)add(info,'div',o.funding)
+  if(data.role==='student'){
+    const result=add(info,'details','')
+    add(result,'summary','My eligibility & evidence')
+    result.ontoggle=async()=>{
+      if(!result.open||result.children.length>1)return
+      try{
+        const r=await api('opportunities/'+o.id+'/eligibility')
+        add(result,'b',r.status.replaceAll('_',' '))
+        for(const text of [...r.excluded||[],...r.missing||[],...r.matched||[],...r.unknown||[]])
+          add(result,'p',text)
+        for(const [field,excerpt] of Object.entries(r.evidence||{})){
+          add(result,'b',field)
+          add(result,'p',excerpt)
+        }
+      }catch(e){add(result,'p',e.message)}
+    }
+  }
   const status=expired(o)?'Expired':({open:'Open',closed:'Closed'})[o.opportunity_status]||'Availability unconfirmed'
   add(info,'small',[status,o.review_status==='needs_review'?'Verify with university':'',o.last_checked_at?'Checked '+o.last_checked_at.slice(0,10):''].filter(Boolean).join(' · '))
   if(o.source_url&&URL.canParse(o.source_url)&&new URL(o.source_url).protocol==='https:'){
