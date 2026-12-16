@@ -10,10 +10,10 @@ load_dotenv()
 
 
 def database_url():
-    # Vercel's Supabase integration provides SUPABASE_POSTGRES_URL rather than DATABASE_URL.
-    url = (os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_POSTGRES_URL") or "").strip()
+    # Vercel's Supabase integration provides POSTGRES_URL rather than DATABASE_URL.
+    url = (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or "").strip()
     if not url:
-        raise RuntimeError("Set DATABASE_URL (or SUPABASE_POSTGRES_URL) to a PostgreSQL connection string")
+        raise RuntimeError("Set DATABASE_URL (or POSTGRES_URL) to a PostgreSQL connection string")
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
             url = "postgresql+psycopg://" + url[len(prefix):]

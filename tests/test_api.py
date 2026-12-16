@@ -118,7 +118,7 @@ def test_move_card(listing):
 def test_database_url(monkeypatch):
     from db.models import database_url,connect_args
     monkeypatch.delenv("DATABASE_URL")
-    monkeypatch.setenv("SUPABASE_POSTGRES_URL","postgres://u:p%40ss@pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x")
+    monkeypatch.setenv("POSTGRES_URL","postgres://u:p%40ss@pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x")
     url=database_url()
     assert url=="postgresql+psycopg://u:p%40ss@pooler.supabase.com:6543/postgres?sslmode=require"
     assert connect_args(url)=={"prepare_threshold":None}
