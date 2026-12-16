@@ -2,6 +2,20 @@
 
 CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
 
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `main.py` | Builds the FastAPI app and serves `web/` (entry point for Uvicorn, Docker and Vercel) |
+| `api/` | HTTP endpoints: `auth.py`, `planner.py`, `google.py`, plus `services.py`, `schemas.py`, `readiness.py` |
+| `db/` | `models.py`, Alembic (`alembic.ini`, `migrations/`), `seed.py`, `preview.py`, `init.sql` |
+| `scout/` | The Atlas agent |
+| `scraper/` | Scholarship page collection and import |
+| `web/` | HTML, CSS and vanilla JavaScript client |
+| `tests/` | pytest suite (`pytest.ini` in the root), browser test, scraper fixtures |
+| `deploy/` | `Dockerfile`, `setup.sh` (Docker), `start.sh` (local); `compose.yaml` stays in the root |
+| `docs/` | Defence guide, test results, screenshots, specs |
+
 ## Atlas personal agent
 
 Every student gets a persistent agent. Atlas learns the student's goal in a short conversational onboarding, stores a
@@ -38,7 +52,7 @@ buttons are hidden, and the calendar itself still works.
 
 Deployment checklist (Vercel):
 
-1. Apply the Alembic revision `google01` to the production database (`alembic upgrade head` with its `DATABASE_URL`).
+1. Apply the Alembic revision `google01` to the production database (`alembic -c db/alembic.ini upgrade head` with its `DATABASE_URL`).
 2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (and `PUBLIC_URL` if the host differs) in the Vercel project.
 3. Merge or redeploy, then repeat the manual Google test on the deployed site.
 
@@ -49,10 +63,10 @@ With Python 3.12+ run these commands from the project directory. Skip the first 
 ```sh
 python3 -m venv .folio
 .folio/bin/python -m pip install -r requirements.txt
-.folio/bin/python preview.py
+.folio/bin/python -m db.preview
 ```
 
-Open http://127.0.0.1:8000. The SQLite preview adds discovery columns to older preview databases and loads scraper/opportunities.json once when no imported records exist. Only records with reliable deadlines enter the planner. To refresh from a newer export, stop the preview and run `.folio/bin/python preview.py --import-file .folio/opportunities.json`. Campus images are illustrations. The Upcoming deadlines filter includes unconfirmed and closed listings with future dates. Use the university link to verify current availability.
+Open http://127.0.0.1:8000. The SQLite preview adds discovery columns to older preview databases and loads scraper/opportunities.json once when no imported records exist. Only records with reliable deadlines enter the planner. To refresh from a newer export, stop the preview and run `.folio/bin/python -m db.preview --import-file .folio/opportunities.json`. Campus images are illustrations. The Upcoming deadlines filter includes unconfirmed and closed listings with future dates. Use the university link to verify current availability.
 
 ## Scholarship discovery
 
@@ -86,17 +100,17 @@ flowchart TD
 
 **What happens on the next run?** [The repository](scraper/repository.py) compares each import with its last successful snapshot. It records confirmed changes with old and new values, preserves coordinator corrections and creates checklist items only on the first import. A missing date cannot erase a known deadline. New opportunities without a single confirmed date remain available in JSON for review.
 
-From the repository root after installing requirements, run `python -m scraper.run --dry-run --limit 10`. Run `alembic upgrade head` before using the updated API or database importer. Existing PostgreSQL data stays in place. The optional SQLite preview needs a fresh database if its schema predates migration 002.
+From the repository root after installing requirements, run `python -m scraper.run --dry-run --limit 10`. Run `alembic -c db/alembic.ini upgrade head` before using the updated API or database importer. Existing PostgreSQL data stays in place. The optional SQLite preview needs a fresh database if its schema predates migration 002.
 
 ## Start
 
-Install Docker Desktop with Compose v2 and start Docker. From this directory run `sh setup.sh` in a terminal with OpenSSL. The first build needs internet access. Save the random coordinator password printed on first setup. Three fictional scholarships use dates relative to setup. Visit http://localhost:8000 and sign in as coordinator or register a student. API documentation is at /docs.
+Install Docker Desktop with Compose v2 and start Docker. From this directory run `sh deploy/setup.sh` in a terminal with OpenSSL. The first build needs internet access. Save the random coordinator password printed on first setup. Three fictional scholarships use dates relative to setup. Visit http://localhost:8000 and sign in as coordinator or register a student. API documentation is at /docs.
 
-Setup generates local secrets in .env and applies migrations with `alembic upgrade head`. Keep .env private and retain it for the existing database volume. Stop with `docker compose down` and restart with `docker compose up -d`. Use `docker compose logs web` for startup errors. This configuration is for local coursework only.
+Setup generates local secrets in .env and applies migrations with `alembic -c db/alembic.ini upgrade head`. Keep .env private and retain it for the existing database volume. Stop with `docker compose down` and restart with `docker compose up -d`. Use `docker compose logs web` for startup errors. This configuration is for local coursework only.
 
 ## Verify
 
-Run `docker compose build web && docker compose run --rm -T web python -m pytest -q` (the image holds the code from its last build). API tests migrate the separate folio_test database and create randomized test users there. Run `python3 test_rules.py` independently without packages.
+Run `docker compose build web && docker compose run --rm -T web python -m pytest -q` (the image holds the code from its last build). API tests migrate the separate folio_test database and create randomized test users there. Run `python3 tests/test_rules.py` independently without packages.
 
 1. Create a scholarship as coordinator. Enter one document per line including two required documents and one optional document.
 2. In another browser profile register a student and save it. Check one required item and refresh. Check the other and verify Ready even without the optional item.

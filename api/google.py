@@ -11,8 +11,8 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select, delete
 from sqlalchemy.exc import IntegrityError
-from models import User, GoogleToken, CalendarEvent, database
-from services import current, hasher, token, check, secret
+from db.models import User, GoogleToken, CalendarEvent, database
+from api.services import current, hasher, token, check, secret
 from scout.context import build
 from scout.domain import now
 from scout.engine import roadmap
@@ -38,7 +38,7 @@ def credentials():
     pair=os.environ.get("GOOGLE_CLIENT_ID"),os.environ.get("GOOGLE_CLIENT_SECRET")
     if all(pair):
         return pair
-    path=os.environ.get("GOOGLE_CREDENTIALS_FILE") or Path(__file__).with_name("credentials.json")
+    path=os.environ.get("GOOGLE_CREDENTIALS_FILE") or Path(__file__).resolve().parent.parent/"credentials.json"
     try:
         web=json.loads(Path(path).read_text(encoding="utf-8"))["web"]
         return web["client_id"],web["client_secret"]

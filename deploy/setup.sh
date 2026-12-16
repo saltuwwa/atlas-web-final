@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 if [ ! -e .env ]; then
   umask 077
   password=$(openssl rand -hex 24)
@@ -24,9 +24,9 @@ docker compose version
 docker buildx version
 docker compose config -q
 if ! docker info >/dev/null 2>&1; then
-  echo "Start Docker Desktop, finish first-time setup, wait for the engine to start, then rerun sh setup.sh."
+  echo "Start Docker Desktop, finish first-time setup, wait for the engine to start, then rerun sh deploy/setup.sh."
   exit 1
 fi
 docker compose up --build -d --wait
-docker compose exec -T web python seed.py
+docker compose exec -T web python -m db.seed
 echo "Open http://localhost:8000"

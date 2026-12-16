@@ -12,7 +12,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from models import engine
+from db.models import engine
 from scraper.fetcher import Fetcher
 from scraper.repository import persist, snapshot
 from scraper.run import SOURCES, collect, lock

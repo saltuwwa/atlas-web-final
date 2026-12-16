@@ -10,7 +10,7 @@ from pydantic import Field
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from models import engine
+from db.models import engine
 from .db import Usage
 from .domain import Data, Interpretation, interpret, now
 

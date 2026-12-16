@@ -10,7 +10,7 @@ from pydantic import ValidationError, HttpUrl
 from sqlalchemy.orm import Session
 
 from test_api import account, client, engine, migrate  # noqa: F401
-from models import User, Opportunity
+from db.models import User, Opportunity
 from scraper.repository import persist
 from scout.context import build
 from scout.db import Mission, Run
