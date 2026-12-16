@@ -542,3 +542,12 @@ def test_professor_search_keeps_senior_researchers_at_the_university():
     assert [p["name"] for p in r["people"]] == ["Prof One"]
     assert r["people"][0]["papers"][0]["title"] == "Seeing things"
     assert r["people"][0]["matched"] == 9
+
+
+def test_combined_country_names_are_split():
+    from scout.domain import Criteria, Student
+
+    c = Criteria(preferred_countries=["Japan or Switzerland", "Germany/Austria", "Japan"])
+    assert c.preferred_countries == ["Japan", "Switzerland", "Germany", "Austria"]
+    assert Criteria(preferred_countries=["Япония или Швейцария"]).preferred_countries == ["Япония", "Швейцария"]
+    assert Student(preferred_countries=["Bosnia and Herzegovina"]).preferred_countries == ["Bosnia and Herzegovina"]

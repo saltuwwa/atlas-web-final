@@ -1,21 +1,120 @@
-# web-final · atlas. Scholarship Deadline Planner
+<p align="center">
+  <img src="docs/screenshots/hero.jpg" alt="atlas. on desktop and mobile: the landing page and a student's Today screen" width="100%">
+</p>
 
-**Live:** https://atlas-planner-sdu.vercel.app (deployed from `main`)
+<h1 align="center">atlas.</h1>
 
-### Deploying on Vercel
+<p align="center">
+  <b>Scholarships, organised.</b><br>
+  Tell Atlas where you want to go. It keeps looking for ways to get you there.
+</p>
 
-Set these Environment Variables for Production before deploying, then redeploy:
+<p align="center">
+  <a href="https://atlas-planner-sdu.vercel.app"><b>Open the live app →</b></a>
+  &nbsp;·&nbsp; CSS225 Web Programming, topic 12: Scholarship Deadline Planner &nbsp;·&nbsp; Team T11, SDU University
+</p>
 
-- `DATABASE_URL`: the Neon or other PostgreSQL URL. `postgres://` and `postgresql://` are accepted.
-- `JWT_SECRET`: a random string of at least 32 characters.
-- `SCOUT_LLM_ENABLED=false` unless Bedrock credentials are configured.
+---
 
-Without `DATABASE_URL` or `JWT_SECRET` the app cannot start and every page returns `500 FUNCTION_INVOCATION_FAILED`.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (and `PUBLIC_URL` if needed) to turn on Google sign-in and Google Calendar.
+## What is atlas.?
 
-Apply the schema once from a machine that can reach the database: `DATABASE_URL=... python -m alembic -c db/alembic.ini upgrade head`. Run it again after every new migration, before the new code is deployed.
+Students who want to study or do research abroad lose weeks to the same three problems:
 
-CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
+1. **Scholarships are scattered** over dozens of university websites, each with its own format.
+2. **Dates go stale.** Blog posts and aggregators repeat last year's deadlines, so a "great match" may already be closed.
+3. **Documents pile up.** Transcript, CV, letters, test scores: it is hard to know what is still missing and whether you are ready to apply.
+
+**atlas.** is a scholarship planner with a personal agent. Students describe what they want in plain words. Atlas
+searches official university pages, checks every match against the student's profile, keeps every fact tied to a quote
+from the official page, and walks each application to **Ready** with a document checklist and a Kanban board.
+
+It is built for two roles:
+
+- **Students** looking for scholarships, summer research programmes and internships abroad.
+- **Coordinators** (an international office or career centre) who publish opportunities and their required documents.
+
+## A quick tour
+
+### 1. Say what you want, like you would to a friend
+
+<img src="docs/screenshots/understood.jpg" alt="Atlas shows how it understood the goal: research programmes in computer vision in Japan or Switzerland, summer 2027, funded" width="100%">
+
+The student writes one sentence in their own words. Atlas shows exactly what it understood, asks two optional
+questions for eligibility, and only starts searching after the student confirms.
+
+### 2. Today: a plan, not a feed
+
+<img src="docs/screenshots/today.jpg" alt="Today screen with a greeting, the agent status and a three-step plan with Save buttons" width="100%">
+
+Each morning Atlas suggests up to three concrete next steps: the document to start, the deadline that is closing, the
+profile fact that would unlock an eligibility check, or the best match to save. Every step has its own button.
+
+### 3. Live check against the official page
+
+<img src="docs/screenshots/live-check.jpg" alt="An opened match: conditions to check and a green live check saying 11 of 11 saved facts are still on the official page" width="100%">
+
+When a match is opened, Atlas re-reads the official page on the spot and confirms that the saved facts are still there
+word for word. If the page now says applications are closed, the match is marked **Closed** and leaves the
+recommendations.
+
+### 4. Ask Atlas
+
+<img src="docs/screenshots/ask.jpg" alt="Ask Atlas answering 'What should I do this week?' with a short reply and three action steps" width="100%">
+
+Ask in your own language. With the AI turned on, Atlas answers briefly using only the student's own profile, matches and
+deadlines, and puts the clickable next steps underneath. Without AI the same steps come from local rules.
+
+### 5. Find professors who work on your topic
+
+<img src="docs/screenshots/professors.jpg" alt="Professors at ETH Zurich publishing on computer vision, with recent papers and a draft first email" width="100%">
+
+Pick a university and a topic. Atlas lists senior researchers who published on it there in the last three years, from
+the open scholarly index [OpenAlex](https://openalex.org), with their recent papers. *Write a first email* drafts a
+message that cites a real paper and leaves a gap for the student's own sentence. Atlas never sends anything.
+
+### 6. Every application, all the way to Ready
+
+<img src="docs/screenshots/ready.jpg" alt="My plan as a Kanban board with Not started, In progress and Ready columns" width="100%">
+
+Saved programmes get a document checklist. An application is **Ready** only when every required document is checked.
+The board works with drag and drop, and with a keyboard-friendly status menu. The **Calendar** tab shows deadlines and
+the day to start each document, and can add them to Google Calendar.
+
+### Mobile and dark mode
+
+<p>
+  <img src="docs/screenshots/today-mobile.jpg" alt="Today on a phone" width="28%">
+  &nbsp;
+  <img src="docs/screenshots/today-dark.jpg" alt="Today in dark mode" width="68%">
+</p>
+
+## Why you can trust it
+
+- **The official page is the source of truth.** Every deadline and requirement is stored with an exact quote from the
+  university page. If a page changes and the quote is gone, the record is not created or is flagged for checking.
+- **AI is optional.** Sign-in, the catalogue, checklists, the board and readiness all work without a language model. The
+  interface says when an answer came from the AI and when it came from local rules.
+- **The agent can only read.** Atlas cannot send email, submit an application, upload documents or delete data: it has
+  no such tools. Anything that changes the profile is a proposal the student confirms.
+- **Private by default.** Each student's data is reachable only by that student; another user's records answer 404.
+
+---
+
+# Technical documentation
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | HTML, CSS, vanilla JavaScript (ES modules), Fetch API, no framework |
+| Backend | Python, FastAPI, Pydantic v2 |
+| Database | PostgreSQL, SQLAlchemy 2, Alembic |
+| Security | Argon2 password hashes, JWT (HS256) bearer tokens, role and ownership checks |
+| Data collection | HTTPX, BeautifulSoup, robots.txt |
+| AI (optional) | Amazon Bedrock or Vercel AI Gateway, off unless `SCOUT_LLM_ENABLED`, with a daily budget |
+| Research data | OpenAlex API for the Professors search |
+| Tests | pytest on a separate `folio_test` database, a Playwright browser scenario |
+| Deployment | Docker Compose locally, Vercel with Neon PostgreSQL in production |
 
 ## Project layout
 
@@ -31,18 +130,53 @@ CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Ale
 | `deploy/` | `Dockerfile`, `setup.sh` (Docker), `start.sh` (local); `compose.yaml` stays in the root |
 | `docs/` | Defence guide, test results, screenshots, specs |
 
+## Start
+
+Install Docker Desktop with Compose v2 and start Docker. From this directory run `sh deploy/setup.sh` in a terminal with OpenSSL. The first build needs internet access. Save the random coordinator password printed on first setup. Three fictional scholarships use dates relative to setup. Visit http://localhost:8000 and sign in as coordinator or register a student. API documentation is at /docs.
+
+Setup generates local secrets in .env and applies migrations with `alembic -c db/alembic.ini upgrade head`. Keep .env private and retain it for the existing database volume. Stop with `docker compose down` and restart with `docker compose up -d`. Use `docker compose logs web` for startup errors. This configuration is for local coursework only.
+
+## Verify
+
+Run `docker compose build web && docker compose run --rm -T web python -m pytest -q` (the image holds the code from its last build). API tests migrate the separate folio_test database and create randomized test users there. Run `python3 tests/test_rules.py` independently without packages. Recorded results: [docs/test-results.txt](docs/test-results.txt).
+
+1. Create a scholarship as coordinator. Enter one document per line including two required documents and one optional document.
+2. In another browser profile register a student and save it. Check one required item and refresh. Check the other and verify Ready even without the optional item.
+3. Register a second student in a separate profile. Verify an empty saved list and independent checkmarks after saving the same opportunity.
+4. Add a required item as coordinator. Refresh the first student view and verify In progress. Delete the demo opportunity and verify removal from both profiles after refresh.
+
+## Data model
+
+```mermaid
+erDiagram
+    USERS ||--o{ OPPORTUNITIES : manages
+    USERS ||--o{ APPLICATIONS : saves
+    OPPORTUNITIES ||--o{ APPLICATIONS : attracts
+    OPPORTUNITIES ||--|{ CHECKLIST_ITEMS : requires
+    APPLICATIONS ||--o{ COMPLETED : records
+    CHECKLIST_ITEMS ||--o{ COMPLETED : identifies
+```
+
+Only owners can edit their opportunities. Application uniqueness uses student and opportunity IDs. The completed table stores one row per checked item per application. The API verifies ownership and document membership. Readiness is calculated on read. A renamed document starts unchecked. Deleting an opportunity cascades to applications. Past dates remain visible for planning. Ready describes documents only. No submissions, uploads, feeds or eligibility predictions.
+
 ## Atlas personal agent
 
 Every student gets a persistent agent. Atlas learns the student's goal in a short conversational onboarding, stores a
 confirmed profile and research goals in PostgreSQL, and keeps comparing the shared verified catalogue with that profile
 in the background. Each run follows an explicit, logged lifecycle (context → goals → gaps → plan → tool selection →
-execution → verification → memory → recommendations → brief → schedule). Amazon Bedrock may *propose* a plan; Python
-validates every action against a read-only tool registry. Without Bedrock the same run uses labelled local rules, and
+execution → verification → memory → recommendations → brief → schedule). A language model may *propose* a plan; Python
+validates every action against a read-only tool registry. Without a model the same run uses labelled local rules, and
 all planner features keep working.
 
+- **Today** builds up to three next steps deterministically (urgent deadlines, preparation tasks, missing profile facts,
+  best unsaved matches). **Ask Atlas** adds a short model reply grounded only in the student's own data when the model is on.
+- **Live check:** `POST /api/opportunities/{id}/verify` re-reads the approved official URL (robots.txt respected),
+  confirms each stored quote is still on the page and detects closed or open wording. Closed matches leave Today.
+- **Professors:** `GET /api/scout/professors?institution=&topic=` searches OpenAlex for recent papers on the topic at that
+  university and keeps senior researchers (h-index 15 or more) whose last known affiliation is still there.
 - **Defence guide (Russian), architecture, ER diagram, memory, Bedrock setup, scheduling, data quality, costs,
   limitations, demo plan and rubric audit:** [docs/ATLAS_RU.md](docs/ATLAS_RU.md)
-- Test results: [docs/test-results.txt](docs/test-results.txt) · Screenshots: [docs/screenshots](docs/screenshots)
+- Screenshots: [docs/screenshots](docs/screenshots)
 - Background runs: `python -m scout.run --all` (or the `scheduler` service in `compose.yaml`); `--dry-run`, `--user`,
   `--mission`, `--no-llm`, `--seed` are also available.
 
@@ -65,24 +199,6 @@ buttons are hidden, and the calendar itself still works.
 - Refresh tokens are encrypted with a key derived from `JWT_SECRET`; the only scope requested is `calendar.events`.
 - Privacy policy for the Google consent screen: `web/privacy.html`, served at `/privacy.html` and linked from the landing page footer.
 - Design and decisions: [docs/superpowers/specs/2026-12-16-google-calendar-design.md](docs/superpowers/specs/2026-12-16-google-calendar-design.md)
-
-Deployment checklist (Vercel):
-
-1. Apply the Alembic revision `google01` to the production database (`alembic -c db/alembic.ini upgrade head` with its `DATABASE_URL`).
-2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (and `PUBLIC_URL` if the host differs) in the Vercel project.
-3. Merge or redeploy, then repeat the manual Google test on the deployed site.
-
-## Local preview with imported scholarships
-
-With Python 3.12+ run these commands from the project directory. Skip the first command if .folio already contains a virtual environment.
-
-```sh
-python3 -m venv .folio
-.folio/bin/python -m pip install -r requirements.txt
-.folio/bin/python -m db.preview
-```
-
-Open http://127.0.0.1:8000. The SQLite preview adds discovery columns to older preview databases and loads scraper/opportunities.json once when no imported records exist. Only records with reliable deadlines enter the planner. To refresh from a newer export, stop the preview and run `.folio/bin/python -m db.preview --import-file .folio/opportunities.json`. Campus images are illustrations. The Upcoming deadlines filter includes unconfirmed and closed listings with future dates. Use the university link to verify current availability.
 
 ## Scholarship discovery
 
@@ -118,34 +234,36 @@ flowchart TD
 
 From the repository root after installing requirements, run `python -m scraper.run --dry-run --limit 10`. Run `alembic -c db/alembic.ini upgrade head` before using the updated API or database importer. Existing PostgreSQL data stays in place. The optional SQLite preview needs a fresh database if its schema predates migration 002.
 
-## Start
+## Local preview with imported scholarships
 
-Install Docker Desktop with Compose v2 and start Docker. From this directory run `sh deploy/setup.sh` in a terminal with OpenSSL. The first build needs internet access. Save the random coordinator password printed on first setup. Three fictional scholarships use dates relative to setup. Visit http://localhost:8000 and sign in as coordinator or register a student. API documentation is at /docs.
+With Python 3.12+ run these commands from the project directory. Skip the first command if .folio already contains a virtual environment.
 
-Setup generates local secrets in .env and applies migrations with `alembic -c db/alembic.ini upgrade head`. Keep .env private and retain it for the existing database volume. Stop with `docker compose down` and restart with `docker compose up -d`. Use `docker compose logs web` for startup errors. This configuration is for local coursework only.
-
-## Verify
-
-Run `docker compose build web && docker compose run --rm -T web python -m pytest -q` (the image holds the code from its last build). API tests migrate the separate folio_test database and create randomized test users there. Run `python3 tests/test_rules.py` independently without packages.
-
-1. Create a scholarship as coordinator. Enter one document per line including two required documents and one optional document.
-2. In another browser profile register a student and save it. Check one required item and refresh. Check the other and verify Ready even without the optional item.
-3. Register a second student in a separate profile. Verify an empty saved list and independent checkmarks after saving the same opportunity.
-4. Add a required item as coordinator. Refresh the first student view and verify In progress. Delete the demo opportunity and verify removal from both profiles after refresh.
-
-## Data model
-
-```mermaid
-erDiagram
-    USERS ||--o{ OPPORTUNITIES : manages
-    USERS ||--o{ APPLICATIONS : saves
-    OPPORTUNITIES ||--o{ APPLICATIONS : attracts
-    OPPORTUNITIES ||--|{ CHECKLIST_ITEMS : requires
-    APPLICATIONS ||--o{ COMPLETED : records
-    CHECKLIST_ITEMS ||--o{ COMPLETED : identifies
+```sh
+python3 -m venv .folio
+.folio/bin/python -m pip install -r requirements.txt
+.folio/bin/python -m db.preview
 ```
 
-Only owners can edit their opportunities. Application uniqueness uses student and opportunity IDs. The completed table stores one row per checked item per application. The API verifies ownership and document membership. Readiness is calculated on read. A renamed document starts unchecked. Deleting an opportunity cascades to applications. Past dates remain visible for planning. Ready describes documents only. No submissions, uploads, feeds or eligibility predictions.
+Open http://127.0.0.1:8000. The SQLite preview adds discovery columns to older preview databases and loads scraper/opportunities.json once when no imported records exist. Only records with reliable deadlines enter the planner. To refresh from a newer export, stop the preview and run `.folio/bin/python -m db.preview --import-file .folio/opportunities.json`. Campus images are illustrations. The Upcoming deadlines filter includes unconfirmed and closed listings with future dates. Use the university link to verify current availability.
+
+## Deploying on Vercel
+
+**Live:** https://atlas-planner-sdu.vercel.app (deployed automatically from `main`).
+
+Set these Environment Variables for Production before deploying, then redeploy:
+
+- `DATABASE_URL`: the Neon or other PostgreSQL URL. `postgres://` and `postgresql://` are accepted.
+- `JWT_SECRET`: a random string of at least 32 characters.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (and `PUBLIC_URL` if needed) to turn on Google sign-in and Google Calendar.
+- AI through the Vercel AI Gateway (optional): `SCOUT_LLM_ENABLED=true`, `SCOUT_LLM_PROVIDER=gateway`,
+  `SCOUT_GATEWAY_MODEL` (for example `openai/gpt-4.1-mini`), `SCOUT_INPUT_USD_PER_M`, `SCOUT_OUTPUT_USD_PER_M`,
+  `SCOUT_DAILY_BUDGET_USD` and `SCOUT_DAILY_CALL_LIMIT`. On Vercel the request's OIDC token authenticates the gateway, so no
+  key is stored. Leave `SCOUT_LLM_ENABLED=false` to run on local rules only.
+- `OPENALEX_API_KEY` (optional): a free OpenAlex key for a larger daily budget in the Professors search.
+
+Without `DATABASE_URL` or `JWT_SECRET` the app cannot start and every page returns `500 FUNCTION_INVOCATION_FAILED`.
+
+Apply the schema once from a machine that can reach the database: `DATABASE_URL=... python -m alembic -c db/alembic.ini upgrade head`. Run it again after every new migration, before the new code is deployed (for example `google01`, otherwise sign-up fails with a missing `users.email` column).
 
 ## Contribution record
 

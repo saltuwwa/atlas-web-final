@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal, Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, model_validator
 from scraper.matcher import Profile, evaluate
 from scraper.schemas import Award
 
@@ -29,6 +29,30 @@ Words = Annotated[
 ]
 
 
+def split_countries(value):
+    """A model may return "Japan or Switzerland" as one country; keep one name per item."""
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return value
+    joined = re.compile(r"\s*(?:,|;|/|&|\bor\b|\band\b|\bили\b|\bи\b|\bнемесе\b|\bжәне\b)\s*", re.I)
+    whole = re.compile(
+        r"bosnia and herzegovina|trinidad and tobago|antigua and barbuda|saint kitts and nevis"
+        r"|saint vincent and the grenadines|sao tome and principe|heard island and mcdonald islands",
+        re.I,
+    )
+    result = []
+    for item in value:
+        keep = isinstance(item, str) and whole.fullmatch(item.strip())
+        for part in [item] if keep or not isinstance(item, str) else joined.split(item):
+            if isinstance(part, str) and part.strip() and part.strip() not in result:
+                result.append(part.strip())
+    return result
+
+
+Countries = Annotated[Words, BeforeValidator(split_countries)]
+
+
 class Student(Data):
     goal: str = ""
     university: str = ""
@@ -50,7 +74,7 @@ class Student(Data):
     documents: Words = []
     hours_per_week: int = Field(5, ge=1, le=168)
     interests: Words = []
-    preferred_countries: Words = []
+    preferred_countries: Countries = []
     institutions: Words = []
     funding_preference: str = ""
     period: str = ""
@@ -60,7 +84,7 @@ class Student(Data):
     languages: str = ""
     certificates: str = ""
     career: str = ""
-    excluded_countries: Words = []
+    excluded_countries: Countries = []
     availability: str = ""
     travel_budget: str = ""
     visa: str = ""
@@ -99,7 +123,7 @@ def schedule(person: Student):
 
 
 class Criteria(Data):
-    preferred_countries: Words = []
+    preferred_countries: Countries = []
     institutions: Words = []
     interests: Words = []
     period: str = ""
