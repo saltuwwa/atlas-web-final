@@ -17,6 +17,31 @@ all planner features keep working.
 - Background runs: `python -m scout.run --all` (or the `scheduler` service in `compose.yaml`); `--dry-run`, `--user`,
   `--mission`, `--no-llm`, `--seed` are also available.
 
+## Calendar and Google
+
+The Calendar tab shows every saved scholarship's deadline and the day to start each unfinished document, in a month
+grid and in a list grouped by how soon each item is due. Students can also sign in with Google, and add events to their
+Google Calendar one at a time or all at once. Atlas updates or removes those events when dates change, the next time the
+student opens Atlas. Google is optional: without credentials the Continue with Google button and the Google Calendar
+buttons are hidden, and the calendar itself still works.
+
+- Credentials: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, else `credentials.json` in the project root (gitignored
+  and dockerignored) or the file named by `GOOGLE_CREDENTIALS_FILE`. `PUBLIC_URL` fixes the redirect host if needed.
+  Redirect URI to register: `<host>/api/auth/google/callback`.
+- Docker: the image never contains `credentials.json`, so add the two variables to `.env` yourself, then
+  `docker compose up -d --build` (migration `google01` runs on start).
+- Endpoints: `GET /api/config`, `GET /api/auth/google/login`, `GET /api/auth/google/callback`,
+  `POST /api/google/connect`, `DELETE /api/google`, `GET /api/calendar`, `POST /api/calendar/google` (up to 25 keys),
+  `POST /api/calendar/google/sync`, `DELETE /api/calendar/google/{key}`.
+- Refresh tokens are encrypted with a key derived from `JWT_SECRET`; the only scope requested is `calendar.events`.
+- Design and decisions: [docs/superpowers/specs/2026-12-16-google-calendar-design.md](docs/superpowers/specs/2026-12-16-google-calendar-design.md)
+
+Deployment checklist (Vercel):
+
+1. Apply the Alembic revision `google01` to the production database (`alembic upgrade head` with its `DATABASE_URL`).
+2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (and `PUBLIC_URL` if the host differs) in the Vercel project.
+3. Merge or redeploy, then repeat the manual Google test on the deployed site.
+
 ## Local preview with imported scholarships
 
 With Python 3.12+ run these commands from the project directory. Skip the first command if .folio already contains a virtual environment.
@@ -71,7 +96,7 @@ Setup generates local secrets in .env and applies migrations with `alembic upgra
 
 ## Verify
 
-Run `docker compose exec web python -m pytest -q`. API tests migrate the separate folio_test database and create randomized test users there. Run `python3 test_rules.py` independently without packages.
+Run `docker compose build web && docker compose run --rm -T web python -m pytest -q` (the image holds the code from its last build). API tests migrate the separate folio_test database and create randomized test users there. Run `python3 test_rules.py` independently without packages.
 
 1. Create a scholarship as coordinator. Enter one document per line including two required documents and one optional document.
 2. In another browser profile register a student and save it. Check one required item and refresh. Check the other and verify Ready even without the optional item.
