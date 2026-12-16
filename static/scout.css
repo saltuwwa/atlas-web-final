@@ -48,3 +48,16 @@
  #workspace button{padding:10px 14px}
 }
 #workspace form{max-width:none;padding:0}
+.scStep{max-width:865px;margin:3vh auto}
+.scStep h1{margin:20px 0}
+.scStep textarea{min-height:95px;resize:vertical}
+.scStep label:has(textarea){grid-column:1/-1}
+.scGoal button+button{margin-left:8px}
+.scAsk{display:flex;gap:10px;margin:20px 0;align-items:center}
+.scAsk input{margin:0;border-radius:6px;min-width:0}
+.scAsk button{flex:none}
+.scAnswer:not(:empty){margin:10px 0 30px}
+.scMemory{margin-top:30px;border-top:var(--line)}
+.scMemory .scActions{border-bottom:var(--line);padding-bottom:14px}
+.scMemory button{margin-left:auto}
+.scTask+h2,.scLayout button+h2{margin-top:26px}
