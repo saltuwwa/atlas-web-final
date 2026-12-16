@@ -73,7 +73,7 @@ for(let i=0;i<4;i++){
 }
 await click('Today')
 await p.fill('.scAsk input','I received IELTS 7.5 yesterday')
-await click('Ask Atlas')
+await click('Ask')
 await click('Confirm update')
 await p.waitForSelector('text=Profile updated')
 const bearer=await p.evaluate(()=>sessionStorage.token)

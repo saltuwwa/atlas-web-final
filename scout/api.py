@@ -11,7 +11,7 @@ from .domain import Data, Student, Goal, MissionInput, eligibility, now, schedul
 from .engine import claim, execute, finish, roadmap
 from .context import build, profile, remember
 from .provider import Bedrock
-from .mentor import answer
+from .mentor import answer, plan as next_steps
 from .sources import approved
 
 router = APIRouter(prefix="/api")
@@ -374,10 +374,12 @@ def today(uid=ME, db=DB):
         if o.deadline >= now().date()
     ]
     latest = db.scalar(history(uid).where(Run.status.in_(["completed", "partial"])))
+    tasks = roadmap(db, uid, ctx)
     return dict(
         last=latest,
+        brief=next_steps(db, uid, ctx, tasks),
         updates=pending[: person.daily_limit],
-        tasks=roadmap(db, uid, ctx),
+        tasks=tasks,
         unread=len(pending),
         changed=sum(bool(f["change"]) for f in pending),
         deadlines=deadlines,

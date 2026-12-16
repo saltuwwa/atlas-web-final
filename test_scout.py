@@ -251,6 +251,10 @@ def test_memory_and_brief(mission):
         return client.get("/api/" + path, headers=h).json()
 
     assert len(get("today")["updates"]) == 1
+    brief = get("today")["brief"]
+    assert 1 <= len(brief) <= 3 and all(s["text"] for s in brief)
+    reply = client.post("/api/scout/ask", headers=h, json={"goal": "what should i do"}).json()
+    assert reply["steps"] and "I can check" not in reply["text"]
     assert get("scout/runs/" + str(rid))["brief"]["new"]
     assert (
         client.post(

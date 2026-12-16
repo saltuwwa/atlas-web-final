@@ -1,6 +1,7 @@
 """Read-only, evidence-linked replies. The browser confirms writes via normal APIs."""
 
 import re
+from datetime import date
 
 from sqlalchemy import select
 from models import Opportunity
@@ -11,6 +12,63 @@ from .domain import eligibility, interpret, now
 from .sources import approved
 
 
+def closes(days):
+    return "closes today" if days == 0 else "closes tomorrow" if days == 1 else f"closes in {days} days"
+
+
+def plan(db, uid, ctx=None, tasks=None):
+    """Up to three concrete next steps, most urgent first. Deterministic: no LLM."""
+    ctx = ctx or build(db, uid, "mentor")
+    p, today = ctx["student"], now().date()
+    tasks = [t for t in (tasks if tasks is not None else roadmap(db, uid, ctx)) if not t["done"]]
+    steps = []
+    planned = {t["opportunity"] for t in tasks}
+    for _, o in ctx["saved"]:
+        days = (o.deadline - today).days
+        if 0 <= days <= 14 and o.id not in planned:
+            steps.append(dict(kind="deadline", text="Submit " + o.title, detail=closes(days).capitalize(),
+                              url=((o.discovery or {}).get("source") or {}).get("source_url"),
+                              opportunity=o.id, urgent=days <= 3))
+            break
+    if tasks:
+        t = tasks[0]
+        days = (date.fromisoformat(t["deadline"]) - today).days
+        start = date.fromisoformat(t["start"][:10])
+        steps.append(dict(kind="task", text=f"{t['label']} for {t['title']}",
+                          detail=("Start today" if start <= today else f"Start by {start.day} {start:%b}")
+                          + ", application " + closes(days),
+                          url=t["url"], urgent=t["priority"] == "urgent"))
+    entries = [(f, f.snapshot) for f in ctx["findings"]]
+    missing = [k for k in ("nationality", "degree_level") if not getattr(p, k)]
+    if missing:
+        unsure = sum(s["eligibility"]["status"] != "meets_known_requirements" for _, s in entries)
+        steps.append(dict(kind="profile", fields=missing,
+                          text="Tell me your " + " and ".join(
+                              "citizenship" if k == "nationality" else "study level" for k in missing),
+                          detail=f"I can then confirm eligibility for {unsure} matches" if unsure
+                          else "So I can check eligibility for you"))
+    saved = {o.id for _, o in ctx["saved"]}
+    rank = {"meets_known_requirements": 0, "needs_verification": 1}
+    open_ = [(f, s) for f, s in entries if f.opportunity not in saved
+             and date.fromisoformat(s["deadline"][:10]) >= today and not s.get("archived")]
+    open_.sort(key=lambda x: (rank.get(x[1]["eligibility"]["status"], 2), x[1]["deadline"], -len(x[1]["why"])))
+    seen = set()
+    for f, s in open_:
+        if len(steps) >= 3:
+            break
+        if f.opportunity in seen:
+            continue
+        seen.add(f.opportunity)
+        days = (date.fromisoformat(s["deadline"][:10]) - today).days
+        steps.append(dict(kind="save", text="Save " + s["title"],
+                          detail=", ".join(x for x in [s.get("institution"), closes(days)] if x),
+                          url=s["url"], opportunity=f.opportunity, mission=f.mission, urgent=days <= 7))
+    if not steps:
+        steps.append(dict(kind="goal", text="Tell me what you are looking for",
+                          detail="I will search official pages and bring back matches"))
+    return steps[:3]
+
+
 def answer(db, uid, question):
     ctx = build(db, uid, "mentor")
     p = ctx["student"]
@@ -19,12 +77,15 @@ def answer(db, uid, question):
     entries = [f.snapshot for f in ctx["findings"]]
     entries.sort(key=lambda f: (-len(f["why"]), f["deadline"]))
 
-    def reply(text, items=(), proposal=None):
+    def reply(text, items=(), proposal=None, steps=None):
         links = [
             dict(title=f["title"], url=f["url"], checked=f["checked"])
             for f in items[:3]
         ]
-        return {**result, "text": text, "links": links, "proposal": proposal}
+        return {**result, "text": text, "links": links, "proposal": proposal, "steps": steps or []}
+
+    def advice(intro):
+        return reply(intro, steps=plan(db, uid, ctx))
 
     if score := re.search(r"ielts\s*[:=]?\s*(\d(?:[.,]\d+)?)", q):
         value = float(score[1].replace(",", "."))
@@ -153,13 +214,7 @@ def answer(db, uid, question):
             + ". List relevant projects and check which references each department accepts.",
             entries,
         )
-    if re.search("today|week|next|task|сегодня|недел|бүгін", q):
-        tasks = [t for t in roadmap(db, uid, ctx) if not t["done"]]
-        return reply(
-            " · ".join(t["label"] + " by " + t["deadline"] for t in tasks[:3])
-            or "No outstanding document tasks. Review your latest findings.",
-            entries,
-        )
-    return reply(
-        "I can check this week’s tasks, explain a match, compare an IELTS score or monitor a university."
-    )
+    if re.search("what should|what do i|where do i|start|plan|help|advice|today|week|next|task|"
+                 "что делать|с чего|помоги|сегодня|недел|не знаю|бүгін|не істеу", q):
+        return advice("Here is what I would do next:")
+    return advice("I did not catch that exactly, so here is what matters most right now:")
