@@ -95,7 +95,7 @@ export async function workspace({api,add,tab,data,go,refresh}){
   function welcome(){
     page.replaceChildren()
     const box=add(page,'div','','scGoal')
-    const hello=add(box,'h1','Hey, I’m Atlas. ')
+    const hello=add(box,'h1','Hey, I’m Atlas ')
     const cat=add(hello,'img','','scWave')
     Object.assign(cat,{src:'/photos/atlas-cat.webp',alt:'',width:96,height:96})
     add(box,'p','Tell me where you want to go. I’ll look for opportunities, track deadlines and help you prepare.')
