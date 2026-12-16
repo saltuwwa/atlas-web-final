@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint, Boolean, create_engine
+from sqlalchemy import Column, Integer, String, Date, DateTime, ForeignKey, UniqueConstraint, Boolean, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy import JSON, false
 from sqlalchemy.dialects.postgresql import JSONB
@@ -21,6 +21,9 @@ class User(Base):
     username = Column(String, unique=True, nullable=False)
     digest = Column(String, nullable=False)
     role = Column(String, default="student", nullable=False)
+    email = Column(String)
+    google_sub = Column(String)
+    __table_args__ = (UniqueConstraint("google_sub",name="uq_users_google_sub"),)
 
 class Opportunity(Base):
     __tablename__ = "opportunities"
@@ -52,3 +55,20 @@ class Completed(Base):
     __tablename__ = "completed"
     application = Column(ForeignKey("applications.id", ondelete="CASCADE"), primary_key=True)
     item = Column(ForeignKey("checklist_items.id", ondelete="CASCADE"), primary_key=True)
+
+class GoogleToken(Base):
+    __tablename__ = "google_tokens"
+    student = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    email = Column(String, nullable=False)
+    # Encrypted. NULL means Google refused it and the student has to reconnect.
+    refresh_token = Column(String)
+    scopes = Column(String, nullable=False)
+    created = Column(DateTime(timezone=True), nullable=False)
+
+class CalendarEvent(Base):
+    __tablename__ = "calendar_events"
+    student = Column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    key = Column(String, primary_key=True)
+    event_id = Column(String, nullable=False)
+    digest = Column(String, nullable=False)
+    synced = Column(DateTime(timezone=True), nullable=False)
