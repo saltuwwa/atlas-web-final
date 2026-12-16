@@ -309,6 +309,20 @@ def decide(mid: int, oid: int, data: Decision, uid=ME, db=DB):
     commit(db)
 
 
+@router.post("/opportunities/{oid}/verify")
+def verify(oid: int, uid=ME, db=DB):
+    """Re-read the official page now and report what still matches."""
+    from .verify import check
+
+    o = require(db.get(Opportunity, oid, with_for_update=True))
+    try:
+        result = check(db, o)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    commit(db)
+    return result
+
+
 @router.get("/opportunities/{oid}/eligibility")
 def assess(oid: int, uid=ME, db=DB):
     o = require(db.get(Opportunity, oid))
