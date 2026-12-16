@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 umask 077
 export PATH="$PWD/.folio/bin:/Applications/Postgres.app/Contents/Versions/latest/bin:$PATH"
 if [ ! -x .folio/bin/uvicorn ]; then
@@ -26,10 +26,10 @@ for name in folio folio_test; do
 done
 export DATABASE_URL=postgresql+psycopg:///folio
 export TEST_DATABASE_URL=postgresql+psycopg:///folio_test
-alembic upgrade head
+alembic -c db/alembic.ini upgrade head
 if [ "${1:-}" = test ]; then
   python -m pytest -q
 else
-  python seed.py
+  python -m db.seed
   uvicorn main:app --host 127.0.0.1 --port 8000
 fi

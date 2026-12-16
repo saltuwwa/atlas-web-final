@@ -2,10 +2,10 @@
 import os
 from pathlib import Path
 from secrets import token_hex
-os.chdir(Path(__file__).resolve().parent)
+os.chdir(Path(__file__).resolve().parent.parent)
 os.environ["DATABASE_URL"]="sqlite:///preview.db"
 os.environ["JWT_SECRET"]=token_hex(32)
-from models import Base,engine
+from db.models import Base,engine
 import scout.db
 from sqlalchemy import event
 @event.listens_for(engine,"connect")
@@ -23,13 +23,19 @@ def prepare_preview():
             conn.exec_driver_sql("CREATE UNIQUE INDEX uq_import_key ON opportunities(import_key)")
         if "discovery" not in columns:
             conn.exec_driver_sql("ALTER TABLE opportunities ADD COLUMN discovery JSON")
+        columns = {c["name"] for c in inspect(conn).get_columns("users")}
+        if "email" not in columns:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR")
+        if "google_sub" not in columns:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN google_sub VARCHAR")
+            conn.exec_driver_sql("CREATE UNIQUE INDEX uq_users_google_sub ON users(google_sub)")
 
 
 def load_snapshot(filename=None):
     import json
     from collections import Counter
     from sqlalchemy import select
-    from models import Session, User, Opportunity
+    from db.models import Session, User, Opportunity
     from scraper.repository import persist, snapshot
 
     with Session(engine) as db:
@@ -50,7 +56,7 @@ if __name__=="__main__":
     parser.add_argument("--import-file")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
-    import seed
+    import db.seed
     load_snapshot(args.import_file)
     import uvicorn
     uvicorn.run("main:app",host="127.0.0.1",port=args.port)

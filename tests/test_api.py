@@ -12,7 +12,7 @@ if make_url(url).get_backend_name()!="postgresql" or make_url(url).database!="fo
     raise RuntimeError("Use a dedicated PostgreSQL folio_test database")
 os.environ["DATABASE_URL"]=url
 from main import app
-from models import engine,User
+from db.models import engine,User
 
 client=TestClient(app)
 body=dict(title="Arts award",deadline="2030-01-01",description="Local arts",
@@ -20,7 +20,7 @@ body=dict(title="Arts award",deadline="2030-01-01",description="Local arts",
 
 @pytest.fixture(scope="session",autouse=True)
 def migrate():
-    command.upgrade(Config("alembic.ini"),"head")
+    command.upgrade(Config("db/alembic.ini"),"head")
 
 def account(role="student"):
     credentials=dict(username=uuid4().hex,password="testing123")

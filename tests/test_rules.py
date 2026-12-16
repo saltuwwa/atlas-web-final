@@ -1,7 +1,10 @@
 import unittest
 from itertools import product
 from types import SimpleNamespace
-from readiness import readiness
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent))  # runs as a plain script, without pytest
+from api.readiness import readiness
 
 class Rules(unittest.TestCase):
     def test_combinations(self):

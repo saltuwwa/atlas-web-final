@@ -1,0 +1,84 @@
+/* Calendar. The runway (one band per scholarship, start date to deadline) is the only decoration. */
+.calPage{--high:#b3301f;--medium:var(--blue);--low:#8792a6;--past:#a3aab6;animation:scIn .25s var(--ease) both}
+[data-theme=dark] .calPage{--high:#ff9c90;--low:#8d9bb3;--past:#5d6a80}
+#workspace .calMain{white-space:nowrap}
+.calStatus{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin:-12px 0 8px!important}
+#workspace .calStatus .link{font-size:14px;padding:0}
+.calBanner{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:#fdecea;color:#8a1f12;margin-bottom:8px}
+[data-theme=dark] .calBanner{background:#3a1915;color:#ffb3a8}
+.calEmpty{max-width:520px}
+.calGrid{position:sticky;top:16px}
+.calLayout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:clamp(28px,4vw,56px);align-items:start;padding-top:20px}
+
+/* Month grid */
+.calMonth{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+#workspace .calMonth h2{margin:0 8px;min-width:9.5em;font-size:22px}
+#workspace .calStep{width:36px;height:36px;padding:0;border-radius:50%;background:transparent;color:inherit;font-size:22px;line-height:1}
+#workspace .calStep:hover{background:var(--soft);color:var(--blue)}
+#workspace .calToday{margin-left:auto;padding:7px 14px;font-size:14px}
+.calNames,.calWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.calNames span{padding:0 8px 8px;font-size:13px;color:var(--muted)}
+.calWeek{grid-template-rows:30px repeat(3,19px) 1fr;min-height:108px;border-top:1px solid var(--edge);row-gap:3px}
+.calWeek:last-of-type{border-bottom:1px solid var(--edge)}
+#workspace .calDay{grid-row:1/-1;display:flex;justify-content:space-between;align-items:flex-start;padding:6px 7px;border-radius:0;background:transparent;color:inherit;font-weight:500;text-align:left;border-left:1px solid transparent}
+#workspace .calDay+.calDay{border-left-color:var(--edge)}
+#workspace .calDay:hover{background:var(--soft)}
+#workspace .calDay:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;z-index:2}
+#workspace .calDay.out{color:var(--muted);opacity:.55}
+.calNum{display:grid;place-items:center;min-width:24px;height:24px;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
+#workspace .calDay.today .calNum{background:var(--blue);color:#fff}
+[data-theme=dark] #workspace .calDay.today .calNum{color:#0c1321}
+#workspace .calDay.picked{background:color-mix(in srgb,var(--blue) 10%,transparent);box-shadow:inset 0 0 0 2px var(--blue)}
+.calMore{font-size:12px!important;color:var(--muted);align-self:flex-end}
+
+/* The runway */
+.calBar{--tone:var(--low);position:relative;z-index:1;pointer-events:none;display:flex;align-items:center;min-width:0;margin:0 3px;border-radius:5px;
+  background:color-mix(in srgb,var(--tone) 16%,transparent);color:color-mix(in srgb,var(--tone) 70%,var(--text,#111215));transition:opacity .2s var(--ease),background-color .2s var(--ease)}
+.calBar.high{--tone:var(--high)}.calBar.medium{--tone:var(--medium)}.calBar.past{--tone:var(--past)}
+.calBar.open{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+.calBar:not(.cap){margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+.calBar.cap{box-shadow:inset -7px 0 0 var(--tone)}
+.calBar span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 12px 0 7px;font-size:11.5px;font-weight:600;line-height:1}
+.calTick{position:absolute;top:0;height:6px;width:2px;margin-left:-1px;border-radius:2px;background:var(--tone)}
+.calGrid.lighting .calBar:not(.lit){opacity:.22}
+.calBar.lit{background:color-mix(in srgb,var(--tone) 30%,transparent)}
+.calKey{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px!important;font-size:13px;max-width:none!important}
+.calKey span{display:flex;align-items:center;gap:7px}
+.calSwatch{width:18px;height:10px;border-radius:3px;background:color-mix(in srgb,var(--tone) 18%,transparent);box-shadow:inset -4px 0 0 var(--tone)}
+.calSwatch.high{--tone:var(--high)}.calSwatch.medium{--tone:var(--medium)}.calSwatch.low{--tone:var(--low)}
+
+/* List */
+.calFilter{display:flex;gap:14px;align-items:baseline;margin:0 0 14px!important}
+#workspace .calFilter .link{padding:0;font-size:14px}
+.calNone{padding:14px 0}
+#workspace .calGroup{font-size:15px;margin:26px 0 4px;color:var(--muted)}
+#workspace .calGroup:first-of-type{margin-top:4px}
+#workspace .calGroup.high{color:var(--high)}
+.calItems{list-style:none;margin:0;padding:0}
+.calRow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--edge)}
+.calDate{display:grid;justify-items:center;align-content:start;line-height:1}
+.calDate b{font-size:28px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.calDate span{font-size:13px;color:var(--muted);margin-top:4px}
+.calRow.high .calDate b{color:var(--high)}
+.calRow.past :is(.calDate b,h3){color:var(--muted)}
+#workspace .calText h3{font-size:16px;margin:0 0 4px;line-height:1.35}
+.calMeta{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin:0!important;font-size:14px}
+#workspace .calMeta .link{padding:0;font-size:14px}
+.calGoogle{display:inline-flex;gap:12px;align-items:baseline}
+#workspace .calAdd{color:var(--blue);font-weight:500}
+#workspace .calGoogle .link{padding:0;font-size:14px}
+.calIn{font-size:14px;color:#14915b;font-weight:500}
+[data-theme=dark] .calIn{color:#6fd3a2}
+
+@media(max-width:850px){
+  .calLayout{grid-template-columns:1fr}
+  .calGrid{position:static}
+  .calWeek{min-height:88px;grid-template-rows:28px repeat(3,15px) 1fr}
+  .calBar span{font-size:0;padding:0}
+}
+@media(max-width:480px){
+  #workspace .calMonth h2{min-width:0;font-size:18px}
+  .calNames span,#workspace .calDay{padding-inline:3px}
+  .calBar{margin-inline:1px}
+}
+#workspace .calMain:disabled{cursor:default;opacity:.7}
