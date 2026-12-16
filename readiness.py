@@ -1,2 +1,3 @@
 def readiness(documents, completed):
-    return all(d.id in completed for d in documents if d.mandatory)
+    required = {doc.id for doc in documents if doc.mandatory}
+    return bool(required) and required.issubset(completed)

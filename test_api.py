@@ -106,7 +106,11 @@ def test_move_card(listing):
     assert move("started",[],other)==404
     assert move("started",[])==200
     assert view(h,path)["started"] and not view(h,path)["ready"]
-    assert move("ready",[])==200
+    assert move("ready",[])==409
+    assert not any(d["done"] for d in view(h,path)["documents"])
+    for item in required:
+        assert client.put(f"/api/applications/{aid}/{item}", headers=h, json={"done": True}).status_code == 200
+    assert move("ready",required)==200
     assert view(h,path)["ready"]
     assert move("todo",[])==409
     assert move("started",required,reopen=required[0])==200
@@ -114,3 +118,45 @@ def test_move_card(listing):
     assert move("todo",required[1:])==200
     row=view(h,path)
     assert not row["started"] and not any(d["done"] for d in row["documents"])
+
+def test_role_and_validation_privacy():
+    credentials = dict(username=uuid4().hex, password="private-password", role="coordinator")
+    response = client.post("/api/register", json=credentials)
+    assert response.status_code == 422
+    assert credentials["password"] not in response.text
+    response = client.post("/api/login", json={"username":"test", "password":"xQ8w"})
+    assert response.status_code == 422
+    assert "xQ8w" not in response.text
+    assert client.get("/api/planner", headers={"Authorization":"Bearer invalid"}).status_code == 401
+
+
+def test_checklist_isolation(listing):
+    owner, path = listing
+    student, _ = account()
+    other, _ = account()
+    assert client.post("/api/opportunities", headers=student, json=body).status_code == 403
+    assert client.delete(path, headers=student).status_code == 403
+    assert client.post(path+"/save", headers=owner).status_code == 403
+    aid = client.post(path+"/save", headers=student).json()
+    assert client.post(path+"/save", headers=other).status_code == 201
+    item = view(student, path)["documents"][0]["id"]
+    assert client.put(f"/api/applications/{aid}/{item}", headers=student, json={"done":True}).status_code == 200
+    assert not view(other, path)["documents"][0]["done"]
+    assert not view(owner, path)["documents"][0]["done"]
+    second = client.post("/api/opportunities", headers=owner, json=body).json()
+    second_path = f"/api/opportunities/{second}"
+    foreign = view(student, second_path)["documents"][0]["id"]
+    assert client.put(f"/api/applications/{aid}/{foreign}", headers=student, json={"done":True}).status_code == 404
+    assert client.delete(second_path, headers=owner).status_code == 200
+
+
+def test_simultaneous_saves(listing):
+    from concurrent.futures import ThreadPoolExecutor
+    _, path = listing
+    student, _ = account()
+    def save_once():
+        return client.post(path+"/save", headers=student).status_code
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        attempts = [pool.submit(save_once) for _ in range(2)]
+        assert sorted(attempt.result() for attempt in attempts) == [201, 409]
+    assert view(student, path)["application"] is not None
