@@ -1,7 +1,7 @@
 # Atlas — персональный агент для стипендий. Руководство для защиты
 
 Команда T11 · CSS 225 · SDU University · официальная тема: **Scholarship Deadline Planner**
-Ветка: `feature/atlas-scout`. Все цифры ниже получены реальными запусками 16.12.2026. Ничего не смоделировано.
+Продакшн: https://atlas-planner-flame.vercel.app (деплоится из `main`). Ветка разработки: `feature/atlas-scout`. Все цифры ниже получены реальными запусками 16.12.2026. Ничего не смоделировано.
 
 > «Tell Atlas where you want to go. It will keep looking for ways to get you there.»
 

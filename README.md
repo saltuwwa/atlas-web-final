@@ -1,5 +1,7 @@
 # web-final · atlas. Scholarship Deadline Planner
 
+**Live:** https://atlas-planner-flame.vercel.app (deployed from `main`)
+
 CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
 
 ## Atlas personal agent
