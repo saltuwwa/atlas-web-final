@@ -2,7 +2,7 @@
 
 from typing import Literal
 from sqlalchemy import select
-from models import Application, Opportunity
+from db.models import Application, Opportunity
 from .db import Finding, Mission, Profile
 from .domain import Student, now, schedule
 

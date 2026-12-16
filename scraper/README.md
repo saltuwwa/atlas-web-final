@@ -20,11 +20,11 @@ python -m scraper.run
 Для постоянного хранения добавьте DATABASE_URL и SCRAPER_OWNER_ID в локальный .env по образцу из .env.example. Сохраните существующие секреты. Нужен ID существующего координатора. Адрес PostgreSQL должен быть доступен из процесса сборщика. В штатном Compose адрес db доступен внутри сети контейнеров. Порт БД на хост не опубликован.
 
 ```sh
-python -m alembic upgrade head
+python -m alembic -c db/alembic.ini upgrade head
 python -m scraper.run --database --export .folio/latest.json
 ```
 
-В уже запущенном Compose после пересборки образа и миграции можно выполнить `docker compose exec -e SCRAPER_OWNER_ID=1 web python -m scraper.run --database`. Замените 1 фактическим ID. Базовый Dockerfile команды использует Python 3.13. Отдельный сборщик проверен на 3.12.
+В уже запущенном Compose после пересборки образа и миграции можно выполнить `docker compose exec -e SCRAPER_OWNER_ID=1 web python -m scraper.run --database`. Замените 1 фактическим ID. Базовый `deploy/Dockerfile` команды использует Python 3.13. Отдельный сборщик проверен на 3.12.
 
 ## Linux и Cron
 

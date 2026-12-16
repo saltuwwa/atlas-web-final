@@ -5,6 +5,7 @@ psycopg[binary]
 alembic
 PyJWT
 argon2-cffi
+cryptography
 python-dotenv
 pytest
 httpx
