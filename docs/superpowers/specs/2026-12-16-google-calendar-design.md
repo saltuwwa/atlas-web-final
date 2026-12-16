@@ -31,7 +31,7 @@ and the thing the demo shows. Adding a single event is secondary.
 - The calendar shows the deadlines and the main events.
 - A button "Add to Google Calendar".
 - Google sign-in (Google OAuth) and access to the user's Google Calendar.
-- The app runs locally on port 8000 and on Vercel at `https://atlas-planner-flame.vercel.app`.
+- The app runs locally on port 8000 and on Vercel at `https://atlas-planner-sdu.vercel.app`.
 
 ## 3. Goals, non-goals, anti-goals
 
@@ -128,7 +128,7 @@ Redirect URIs registered in the Google client:
 ```
 http://localhost:8000/api/auth/google/callback
 http://127.0.0.1:8000/api/auth/google/callback
-https://atlas-planner-flame.vercel.app/api/auth/google/callback
+https://atlas-planner-sdu.vercel.app/api/auth/google/callback
 ```
 
 The backend builds the redirect URI from `PUBLIC_URL` when that variable is set, otherwise from the incoming request's
@@ -359,7 +359,7 @@ Unknown or foreign keys return 404. When Google is not configured, the Google en
 |---|---|---|
 | `GOOGLE_CLIENT_ID` | for Google features | OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | with the ID | OAuth client secret |
-| `PUBLIC_URL` | no | e.g. `https://atlas-planner-flame.vercel.app`; overrides the request-derived redirect base |
+| `PUBLIC_URL` | no | e.g. `https://atlas-planner-sdu.vercel.app`; overrides the request-derived redirect base |
 
 Where the client ID and secret come from **(call)**: the two environment variables if set; otherwise the `web` entry
 of `credentials.json` in the project root, if that file exists; otherwise Google features are off. This lets local
@@ -442,7 +442,7 @@ Out of scope for the build. The work ends with a tested branch and a short check
 1. Apply the new Alembic revision to the production database (`alembic upgrade head` with the production
    `DATABASE_URL`) before the new code goes live.
 2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Vercel project, and optionally `PUBLIC_URL`.
-3. Merge and let Vercel redeploy, then repeat the manual test on `https://atlas-planner-flame.vercel.app`.
+3. Merge and let Vercel redeploy, then repeat the manual test on `https://atlas-planner-sdu.vercel.app`.
 
 Nothing on the live site changes until the owner does these steps.
 
