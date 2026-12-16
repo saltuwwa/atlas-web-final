@@ -50,7 +50,8 @@ const stages={LOAD_CONTEXT:'Reading your profile',REVIEW_GOALS:'Understanding yo
   PLAN_ACTIONS:'Planning the search',SELECT_TOOLS:'Choosing sources',EXECUTE_TOOLS:'Searching official pages',VERIFY_RESULTS:'Checking the evidence',
   UPDATE_MEMORY:'Updating memory',UPDATE_RECOMMENDATIONS:'Ranking matches',GENERATE_BRIEF:'Writing your brief',SCHEDULE_NEXT_RUN:'Scheduling the next check',finish:'Done'}
 function mode(value=''){
-  return value.startsWith('offline')?'Understood with local rules (Bedrock off)':value==='bedrock'?'Understood by Amazon Bedrock':value
+  if(value.startsWith('offline'))return 'Understood with local rules (AI off)'
+  return {bedrock:'Understood by Amazon Bedrock',gateway:'Understood by Claude via Vercel AI Gateway'}[value.replace(' cache','')]||value
 }
 function label(key){
   return labels[key]||key.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
@@ -115,7 +116,33 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
       :k==='graduation'&&!v?null:v.trim()]))
   }
   let profile,first=false
-  function ask(parent,placeholder='Ask anything: what should I do this week?'){
+  const questions=['What should I do this week?','Am I eligible?','Why this match?','What if I get IELTS 7.5?']
+  function todo(parent,list){
+    const ol=add(parent,'ol','','scSteps2')
+    for(const st of list){
+      const li=add(ol,'li','',st.urgent?'urgent':'')
+      const body=add(li,'div','')
+      add(body,'b',st.text)
+      if(st.detail)add(body,'small',st.detail)
+      const act=add(li,'div','','scStepAct')
+      if(st.kind==='save')action(act,'Save',()=>refresh(async()=>{
+        await api('opportunities/'+st.opportunity+'/save','POST')
+        await api('scout/findings/'+st.mission+'/'+st.opportunity,'PATCH',{ignored:false})
+      },'Saved to your plan'),true)
+      if(st.kind==='task')action(act,'Open',()=>go('Preparation'),true)
+      if(st.kind==='deadline')action(act,'Open plan',()=>go('My plan'),true)
+      if(st.kind==='goal')action(act,'Add a goal',()=>goalForm(),true)
+      if(st.kind==='profile'){
+        const form=add(li,'form','','scInline')
+        form.onsubmit=e=>e.preventDefault()
+        const read=formFields(form,st.fields,{})
+        action(form,'Save',()=>refresh(()=>api('profile','PATCH',read()),'Thanks. Rechecking your matches.'),true)
+      }
+      if(st.url&&st.kind!=='profile')link(act,st.url,'Official page ↗').className='scQuiet'
+    }
+    return ol
+  }
+  function ask(parent,placeholder='Ask Atlas anything'){
     const form=add(parent,'form','','scAsk')
     const input=add(form,'input','')
     input.placeholder=placeholder
@@ -123,22 +150,30 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
     input.maxLength=2000
     const answer=add(parent,'div','','scAnswer')
     answer.setAttribute('aria-live','polite')
-    const send=action(form,'Ask Atlas',async()=>{
+    const send=action(form,'Ask',async()=>{
       if(!input.value.trim())throw Error('Type a question first.')
-      const r=await api('scout/ask','POST',{goal:input.value})
-      answer.replaceChildren()
-      add(answer,'p',r.text)
-      for(const f of r.links){
-        const row=add(answer,'p','','scSource')
-        link(row,f.url,f.title+' ↗')
-        add(row,'small','Checked '+date(f.checked))
-      }
-      const row=add(answer,'div','','scActions')
-      if(r.proposal)action(row,'Confirm update',()=>refresh(()=>api('profile','PATCH',r.proposal),'Profile updated'),true)
-      if(r.mission)action(row,'Review goal',()=>goalForm(null,r.mission),true)
-      add(answer,'small',mode(r.mode))
+      send.textContent='Thinking…'
+      try{
+        const r=await api('scout/ask','POST',{goal:input.value})
+        answer.replaceChildren()
+        const who=add(answer,'div','','scWho')
+        Object.assign(add(who,'img',''),{src:'/photos/atlas-cat.webp',alt:'',width:28,height:28})
+        add(who,'p',r.text)
+        if(r.steps?.length)todo(answer,r.steps)
+        for(const f of r.links||[]){
+          const row=add(answer,'p','','scSource')
+          link(row,f.url,f.title+' ↗')
+          add(row,'small','Checked '+date(f.checked))
+        }
+        const row=add(answer,'div','','scActions')
+        if(r.proposal)action(row,'Confirm update',()=>refresh(()=>api('profile','PATCH',r.proposal),'Profile updated'),true)
+        if(r.mission)action(row,'Review goal',()=>goalForm(null,r.mission),true)
+        if(!row.children.length)row.remove()
+      }finally{send.textContent='Ask'}
     },true)
     form.onsubmit=e=>{e.preventDefault();send.click()}
+    const ideas=add(parent,'div','','scIdeas scQuestions')
+    for(const q of questions)add(ideas,'button',q,'chipButton').onclick=()=>{input.value=q;send.click()}
   }
 
   const examples=['Funded summer research in Switzerland in 2027','A fully funded master’s in Germany','Undergraduate research in Japan, computer vision']
@@ -334,7 +369,9 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
     cover(bar,{source_url:f.url,title:f.title,country:f.country,university:f.institution,deadline:f.deadline})
     const text=add(bar,'div','','scText')
     const meta=add(text,'small','')
-    meta.textContent=[f.institution,left(f.deadline)].filter(Boolean).join(' · ')
+    const shut=['closed','expired'].includes(f.status)
+    meta.textContent=[f.institution,shut?'':left(f.deadline)].filter(Boolean).join(' · ')
+    if(shut){add(meta,'em','Closed','scShut');item.classList.add('shut')}
     if(f.unread&&!Object.keys(f.change).length)add(meta,'em','New')
     if(Object.keys(f.change).length)add(meta,'em','Changed')
     add(text,'h3',f.title)
@@ -359,6 +396,30 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
       add(unknown,'summary','Check yourself ('+open.length+')')
       for(const text of open)add(unknown,'p',text)
     }
+    const liveBox=add(body,'div','','scLiveCheck')
+    let checked=false
+    async function verify(){
+      checked=true
+      liveBox.replaceChildren()
+      liveBox.className='scLiveCheck busy'
+      add(liveBox,'p','Re-reading the official page now…')
+      try{
+        const r=await api('opportunities/'+f.id+'/verify','POST')
+        liveBox.replaceChildren()
+        liveBox.className='scLiveCheck '+(r.closed?'bad':!r.reachable?'':'good')
+        const head=add(liveBox,'p','','scLiveHead')
+        add(head,'b',!r.reachable?'Could not reach the official page right now':r.closed?'The official page says applications are closed':
+          r.open?'Live check: the official page says applications are open':'Live check: official page read just now')
+        if(r.reachable){
+          const kept=r.quotes.filter(q=>q.found).length
+          if(r.quotes.length)add(head,'small',kept+' of '+r.quotes.length+' saved facts are still on the page word for word')
+          for(const q of r.quotes.filter(q=>!q.found).slice(0,3))add(liveBox,'p','Changed or moved: '+label(q.label)+'. Check it on the page.','scMiss')
+        }
+        if(r.closed){item.classList.add('shut');meta.querySelector('em:not(.scShut)')?.remove()
+          if(!meta.querySelector('.scShut'))add(meta,'em','Closed','scShut')}
+        const again=add(liveBox,'button','Check again','link');again.type='button';again.onclick=verify
+      }catch(e){liveBox.className='scLiveCheck';liveBox.replaceChildren();add(liveBox,'p',e.message)}
+    }
     const proof=add(body,'details','')
     add(proof,'summary','Proof from the official page')
     for(const [key,text] of Object.entries(f.evidence)){
@@ -373,7 +434,10 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
     },'Saved to your plan'),true)
     action(actions,f.ignored?'Show again':'Not interested',async()=>{await decide(!f.ignored);go(tab)})
     link(actions,f.url)
-    item.ontoggle=()=>{if(item.open&&f.unread)decide(false).catch(()=>{})}
+    item.ontoggle=()=>{
+      if(item.open&&f.unread)decide(false).catch(()=>{})
+      if(item.open&&!checked&&!shut)verify()
+    }
   }
   function task(parent,t,compact=false){
     const row=add(parent,'div','',compact?'scTask compact':'scTask')
@@ -495,35 +559,39 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
       return first?welcome(saved.draft?.profile?.goal||''):goalForm()
     }
     if(tab==='Today'){
-      const fresh=today.unread-today.changed
-      const parts=[fresh?fresh+(fresh===1?' new match':' new matches'):'',today.changed?today.changed+' changed':'']
+      const fresh=Math.max(today.unread||0,today.updates.length)
+      const changed=today.changed??today.updates.filter(f=>Object.keys(f.change||{}).length).length
       const soon=today.deadlines[0]
-      header(greeting(),(parts.filter(Boolean).join(' and ')||'Nothing new since your last visit')+
-        (soon?'. Next deadline '+left(soon.deadline).toLowerCase()+'.':'.'))
-      agent(page,today)
-      const missing=['degree_level','nationality'].filter(k=>!profile[k])
-      if(missing.length){
-        const nudge=add(page,'form','','scNudge')
-        nudge.onsubmit=e=>e.preventDefault()
-        add(nudge,'p','Tell me '+missing.map(k=>k==='nationality'?'your citizenship':'your study level').join(' and ')+' and I’ll check eligibility for every match.')
-        const read=formFields(nudge,missing,{})
-        action(nudge,'Save',()=>refresh(()=>api('profile','PATCH',read()),'Thanks. Rechecking your matches.'),true)
-      }
+      const news=fresh?(fresh-changed?(fresh-changed)+((fresh-changed)===1?' new match':' new matches'):'')
+        +(fresh-changed&&changed?' and ':'')+(changed?changed+' changed':'')+' since your last visit':'Nothing new since your last visit'
+      const hero=add(page,'section','','scHero')
+      const hi=add(hero,'div','','scHi')
+      const hello=add(hi,'div','','scHello')
+      add(hello,'h1',greeting())
+      Object.assign(add(hello,'img','','scAvatar'),{src:'/photos/atlas-heart.webp',alt:'',width:120,height:112})
+      add(hi,'p',news+(soon?'. Your next deadline '+(soon.days===0?'is today':soon.days===1?'is tomorrow':'is in '+soon.days+' days')+'.':'.'),'scLead')
+      agent(hi,today)
+      const brief=add(hero,'div','','scBrief')
+      const list=today.brief||[]
+      add(brief,'h2',list.length>1?'Today I’d do '+(list.length===2?'two':'three')+' things':'One thing for today')
+      todo(brief,list)
       const layout=add(page,'div','','scLayout')
       const feed=add(layout,'div','')
-      add(feed,'h2','For you')
+      add(feed,'h2',fresh?'New for you':'Your matches')
       if(today.last?.status==='partial')add(feed,'p','Some sources could not be read in the last check. Confirm dates on the official pages.','scNote')
       if(!today.updates.length){
         const empty=add(feed,'div','','scEmpty')
-        add(empty,'p','All caught up. New matches land here.')
+        add(empty,'p','All caught up. New matches land here after the next check.')
         action(empty,'See all matches',()=>go('Atlas'))
       }
       today.updates.forEach(f=>finding(feed,f))
-      ask(feed)
+      const chat=add(feed,'section','','scChat')
+      add(chat,'h2','Ask Atlas')
+      ask(chat)
       const side=add(layout,'div','','scSide')
-      add(side,'h2','Next up')
+      add(side,'h2','Preparation')
       const open=today.tasks.filter(t=>!t.done)
-      if(!open.length)add(side,'p','Save a programme and Atlas plans your documents.','scEmpty')
+      if(!open.length)add(side,'p','Save a programme and I’ll plan its documents here.','scEmpty')
       open.slice(0,3).forEach(t=>task(side,t,true))
       if(today.tasks.length)action(side,'All tasks',()=>go('Preparation'))
       add(side,'h2','Deadlines')
@@ -533,7 +601,7 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
         add(li,'span',d.title)
         add(li,'b',left(d.deadline))
       }
-      if(!today.deadlines.length)add(side,'p','No saved deadlines yet.','scEmpty')
+      if(!today.deadlines.length)add(side,'p','Deadlines of saved programmes show up here.','scEmpty')
       return
     }
     header('Atlas','Your goals, matches and everything Atlas did.')

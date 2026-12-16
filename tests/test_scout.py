@@ -148,6 +148,48 @@ def test_untrusted(provider):
 
 
 @pytest.fixture
+def gateway(monkeypatch, provider):
+    import httpx
+
+    monkeypatch.setenv("SCOUT_LLM_PROVIDER", "gateway")
+    monkeypatch.setenv("SCOUT_GATEWAY_MODEL", "test/" + uuid4().hex)
+    monkeypatch.setenv("VERCEL_OIDC_TOKEN", "oidc-test")
+    monkeypatch.delenv("AI_GATEWAY_API_KEY", raising=False)
+    post = Mock()
+    monkeypatch.setattr(httpx, "post", post)
+    return post
+
+
+def test_gateway_transport(gateway, provider):
+    reply = '```json\n{"criteria":{"kind":"research","preferred_countries":["Japan"]},"profile":{}}\n```'
+    gateway.return_value = Mock(
+        status_code=200,
+        raise_for_status=lambda: None,
+        json=lambda: {
+            "choices": [{"message": {"content": reply}}],
+            "usage": {"prompt_tokens": 40, "completion_tokens": 12},
+        },
+    )
+    data, mode = Bedrock().interpret_goal("Funded research in Japan")
+    assert mode == "gateway" and data.criteria.preferred_countries == ["Japan"]
+    sent = gateway.call_args.kwargs
+    assert sent["headers"]["Authorization"] == "Bearer oidc-test"
+    assert sent["json"]["messages"][1]["content"] == "Funded research in Japan"
+    provider.assert_not_called()
+
+
+def test_gateway_without_token_or_network(gateway, monkeypatch):
+    monkeypatch.delenv("VERCEL_OIDC_TOKEN")
+    data, mode = Bedrock().interpret_goal("Research in Japan")
+    assert mode == "offline: no gateway credentials" and data.criteria.kind == "research"
+    gateway.assert_not_called()
+    monkeypatch.setenv("VERCEL_OIDC_TOKEN", "oidc-test")
+    gateway.side_effect = TimeoutError()
+    data, mode = Bedrock().interpret_goal("Research in Japan, second try")
+    assert mode.startswith("offline") and data.criteria.kind == "research"
+
+
+@pytest.fixture
 def mission(monkeypatch):
     monkeypatch.setenv("SCOUT_LLM_ENABLED", "false")
     h, credentials = account()
@@ -209,6 +251,10 @@ def test_memory_and_brief(mission):
         return client.get("/api/" + path, headers=h).json()
 
     assert len(get("today")["updates"]) == 1
+    brief = get("today")["brief"]
+    assert 1 <= len(brief) <= 3 and all(s["text"] for s in brief)
+    reply = client.post("/api/scout/ask", headers=h, json={"goal": "what should i do"}).json()
+    assert reply["steps"] and "I can check" not in reply["text"]
     assert get("scout/runs/" + str(rid))["brief"]["new"]
     assert (
         client.post(
@@ -402,7 +448,7 @@ def test_lifecycle_and_planner(mission, provider, monkeypatch):
     execute(run_id)
     run = client.get(f"/api/scout/runs/{run_id}", headers=h).json()
     assert run["status"] in ("completed", "partial"), run["events"]
-    assert run["brief"]["planner"] == "Bedrock"
+    assert run["brief"]["planner"] == "Amazon Bedrock"
     assert run["brief"]["refused"] == [dict(tool="submit_application", reason="unknown tool")]
     assert [t["tool"] for t in run["brief"]["tools"]] == [
         "search_opportunity_catalogue",
@@ -436,3 +482,31 @@ def test_step_budget(monkeypatch):
         agent.Proposal(actions=[agent.Action(tool="identify_urgent_tasks")] * 3)
     )
     assert refused == [dict(tool="identify_urgent_tasks", reason="planning step budget")]
+
+
+def test_closed_programmes_are_not_recommended():
+    from scout.api import live
+    from scout.domain import now
+
+    today = now().date().isoformat()
+    assert live({"status": "open", "deadline": today})
+    assert not live({"status": "closed", "deadline": today})
+    assert not live({"status": "expired", "deadline": "2099-01-01"})
+    assert not live({"status": "open", "deadline": "2000-01-01"})
+
+
+def test_live_check_detects_closed_page(mission):
+    from scout.verify import check
+
+    h, mid, rid, a = mission
+    oid = client.get("/api/scout/findings", headers=h).json()[0]["id"]
+    with Session(engine) as db, db.begin():
+        o = db.get(Opportunity, oid)
+        quotes = [v for v in o.discovery["source"]["evidence"].values() if v]
+        same = check(db, o, fetch=lambda url: "Intro " + " ".join(quotes) + " Apply now")
+        assert same["reachable"] and all(q["found"] for q in same["quotes"]) and same["open"]
+        shut = check(db, o, fetch=lambda url: "Application window: CLOSED")
+        assert shut["closed"] and not any(q["found"] for q in shut["quotes"])
+        assert o.discovery["source"]["availability"] == "closed"
+    assert not client.get("/api/today", headers=h).json()["updates"]
+    engine.dispose()

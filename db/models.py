@@ -6,7 +6,19 @@ from sqlalchemy import JSON, false
 from sqlalchemy.dialects.postgresql import JSONB
 
 load_dotenv()
-engine = create_engine(os.environ["DATABASE_URL"])
+
+
+def database_url():
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        raise RuntimeError("Set DATABASE_URL to a PostgreSQL connection string")
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+engine = create_engine(database_url(), pool_pre_ping=True)
 
 def database():
     with Session(engine) as session:
