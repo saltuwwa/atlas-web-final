@@ -1,9 +1,11 @@
 let revision=0
 const date=value=>value ? new Date(value).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}) : '—'
 const criteria=['preferred_countries','institutions','interests','kind','period','funding_preference']
-const lists=['preferred_countries','institutions','interests','documents']
-const numbers=['study_year','age','gpa','gpa_scale','ielts_score','toefl_score','hours_per_week']
-const background=['university','field','degree_level','study_year','graduation','nationality','residence','age',
+const lists=['reminders','excluded_countries','preferred_countries','institutions','interests','documents']
+const numbers=['prep_days','daily_limit','study_year','age','gpa','gpa_scale','ielts_score','toefl_score','hours_per_week']
+const settings=['style','frequency','language','daily_limit','briefing_time','timezone','reminders','instructions','prep_days']
+const background=['achievements','links','languages','certificates','career','excluded_countries',
+  'travel_budget','visa','format','availability','max_duration','university','field','degree_level','study_year','graduation','nationality','residence','age',
   'gpa','gpa_scale','english_level','ielts_score','toefl_score','hours_per_week','research','publications',
   'experience','documents','long_term_goal']
 const labels={preferred_countries:'Countries',institutions:'Target universities',kind:'Programme type',
@@ -49,7 +51,11 @@ export async function workspace({api,add,tab,data,go,refresh}){
     const group=add(parent,'div','','scFields')
     const inputs=keys.map(key=>{
       const l=add(group,'label',label(key))
-      const el=add(l,'input','')
+      const options={style:['focused','balanced','ambitious'],frequency:['daily','weekly','manual'],
+        language:['English','Russian','Kazakh']}
+      const el=add(l,options[key]?'select':['achievements','instructions','goal'].includes(key)?'textarea':'input','')
+      for(const opt of options[key]||[])el.add(new Option(label(opt),opt))
+      if(key==='briefing_time')el.type='time'
       el.name=key
       el.value=Array.isArray(values[key])?values[key].join(', '):values[key]??''
       if(lists.includes(key))el.placeholder='Separate with commas'
@@ -57,14 +63,88 @@ export async function workspace({api,add,tab,data,go,refresh}){
       if(key==='graduation')el.type='date'
       return el
     })
-    return ()=>Object.fromEntries(inputs.map(({name:k,value:v})=>[k,lists.includes(k)
+    return ()=>Object.fromEntries(inputs.map(({name:k,value:v})=>[k,k==='reminders'?v.split(',').filter(Boolean).map(Number):lists.includes(k)
       ?v.split(',').map(s=>s.trim()).filter(Boolean):numbers.includes(k)?(v?Number(v):null)
       :k==='graduation'&&!v?null:v.trim()]))
   }
-  let profile
-  function review(goal,parsed,mission){
+  let profile,first=false
+  function ask(parent){
+    const form=add(parent,'form','','scAsk')
+    const input=add(form,'input','')
+    input.placeholder='What should I do this week?'
+    input.setAttribute('aria-label','Ask Atlas')
+    input.maxLength=2000
+    const answer=add(parent,'div','','scAnswer')
+    const send=action(form,'Ask Atlas',async()=>{
+      const r=await api('scout/ask','POST',{goal:input.value})
+      answer.replaceChildren()
+      add(answer,'small',r.mode)
+      add(answer,'p',r.text)
+      for(const f of r.links){
+        const row=add(answer,'p',f.title+' · '+date(f.checked)+' · ')
+        link(row,f.url)
+      }
+      if(r.proposal)action(answer,'Confirm update',()=>refresh(()=>api('profile','PATCH',r.proposal),'Profile updated'),true)
+      if(r.mission)action(answer,'Review goal',()=>goalForm(null,r.mission))
+    },true)
+    form.onsubmit=e=>{e.preventDefault();send.click()}
+  }
+  function welcome(){
     page.replaceChildren()
-    header('Check your mission',parsed.mode+' · Edit anything Scout missed before saving.')
+    const box=add(page,'div','','scGoal')
+    add(box,'h1','Hey, I’m Atlas.')
+    add(box,'p','Tell me where you want to go. I’ll look for opportunities, track deadlines and help you prepare.')
+    action(box,'Let’s begin',()=>goalForm(),true)
+    action(box,'Explore first',()=>go('Discover'))
+  }
+  async function onboarding(step,p,parsed){
+    page.replaceChildren()
+    window.scrollTo(0,0)
+    const groups=[
+      ['Where are you studying?','I’ll check academic restrictions against these details.',
+        ['university','field','degree_level','study_year','graduation','nationality','residence','gpa','gpa_scale','languages','ielts_score','toefl_score']],
+      ['What have you done that you’re proud of?','Include projects, research, competitions or work. Paste selected CV lines only. No contact details needed.',
+        ['achievements','links','career']],
+      ['What needs to fit your life?','I’ll use your time budget to suggest when to start. Excluded countries stay out of new recommendations.',
+        ['funding_preference','excluded_countries','travel_budget','visa','format','availability','max_duration','hours_per_week','documents']],
+      ['How should I work for you?','Weekly checks target Monday. Manual mode stops scheduled checks. Saving profile changes still updates matches.',
+        ['style','frequency','language','daily_limit','briefing_time','timezone','reminders','instructions']]
+    ]
+    if(!parsed)parsed=await api('scout/interpret-goal','POST',{goal:p.goal})
+    if(!current())return
+    if(step>=groups.length){
+      const c={...parsed.criteria}
+      for(const k of criteria)if(k in p)c[k]=p[k]
+      return review(p.goal,{...parsed,criteria:c,profile:p},null,true)
+    }
+    const [title,why,keys]=groups[step]
+    const box=add(page,'div','','scStep')
+    add(box,'small','Your profile   /   '+(step+1)+' of 4')
+    add(box,'h1',title)
+    add(box,'p',why)
+    const form=add(box,'form','')
+    form.onsubmit=e=>e.preventDefault()
+    const values=formFields(form,keys.filter(k=>step!==0||!p[k]),p)
+    const foot=add(box,'div','','scActions')
+    async function next(save){
+      const profile=save?{...p,...values()}:p
+      await api('profile/draft','PUT',{step:step+1,profile})
+      if(current())onboarding(step+1,profile,parsed)
+    }
+    action(foot,step===3?'Review my profile':'Continue',()=>next(true),true)
+    action(foot,'Skip',()=>next(false))
+    action(foot,'Back',()=>step?onboarding(step-1,p,parsed):goalForm(null,p.goal))
+  }
+
+  function review(goal,parsed,mission,setup=false){
+    page.replaceChildren()
+    header('Check your mission',parsed.mode+' · Edit anything Atlas missed before saving.')
+    if(setup){
+      const info=parsed.profile
+      add(page,'p',[info.field,info.university,info.long_term_goal].filter(Boolean).join(' · '))
+      add(page,'p',goal)
+      add(page,'p',label(info.frequency)+' · '+info.briefing_time+' '+info.timezone+' · '+info.style)
+    }
     const form=add(page,'form','')
     const name=add(add(form,'label','Mission name'),'input','')
     name.maxLength=100
@@ -84,28 +164,32 @@ export async function workspace({api,add,tab,data,go,refresh}){
       return box
     })
     let personal
-    if(!mission){
+    if(setup){
       const section=add(form,'details','')
-      section.open=!profile.goal
-      add(section,'summary','Your background · optional')
+      section.open=false
+      add(section,'summary','Edit my profile')
       const known=Object.fromEntries(Object.entries(profile).filter(([,v])=>v!=null&&v!==''&&v.length!==0))
-      personal=formFields(section,background,{...parsed.profile,...known})
+      personal=formFields(section,[...background,...settings],{...parsed.profile,...known})
     }
     const foot=add(form,'div','','scActions')
-    action(foot,mission?'Save changes':'Create mission',async()=>{
+    action(foot,setup?'Start working for me':mission?'Save changes':'Create mission',async()=>{
       const c=values()
       c.strict=checks.filter(b=>b.checked).map(b=>b.value)
       c.tools=parsed.criteria.tools
       if(c.kind!==parsed.criteria.kind)c.tools=['catalogue']
       if(c.kind==='research')c.tools=['research']
       if(c.kind==='scholarship')c.tools=['scholarships']
-      if(!mission){
+      if(setup){
         const {kind,tools,strict,...prefs}=c
-        await api('profile','PATCH',{...prefs,...personal(),goal})
+        const run=await api('scout/onboard','POST',{profile:{...prefs,...personal(),goal},
+            mission:{goal,title:name.value,criteria:c}})
+        page.replaceChildren()
+        header('First check','Reading your saved research activity')
+        return poll(add(page,'div',''),run.id)
       }
       await api('scout/missions'+(mission?'/'+mission.id:''),mission?'PATCH':'POST',
         {goal,title:name.value,criteria:c})
-      if(current())go('Scout')
+      if(current())go('Atlas')
     },true)
     action(foot,'Back',()=>goalForm(mission,goal))
     form.onsubmit=e=>e.preventDefault()
@@ -114,7 +198,7 @@ export async function workspace({api,add,tab,data,go,refresh}){
   function goalForm(mission,initial){
     page.replaceChildren()
     const section=add(page,'div','','scGoal')
-    add(section,'h1','What do you want to achieve?')
+    add(section,'h1','What would you love to achieve in the next few years?')
     add(section,'p','Describe your subject, destination and timing. Leave out anything you’re still deciding.')
     const input=add(section,'textarea','')
     input.setAttribute('aria-label','Your goal')
@@ -127,11 +211,17 @@ export async function workspace({api,add,tab,data,go,refresh}){
       if(!goal)throw Error('Describe your goal first.')
       const parsed=mission&&mission.goal===goal?{criteria:mission.criteria,mode:'Saved criteria'}
         :await api('scout/interpret-goal','POST',{goal})
-      if(current())review(goal,parsed,mission)
+      if(!current())return
+      if(first){
+        const p={...parsed.profile,...parsed.criteria,...profile,goal}
+        for(const k of ['kind','strict','tools'])delete p[k]
+        return onboarding(0,p,parsed)
+      }
+      review(goal,parsed,mission)
     },true)
     action(foot,mission?'Edit criteria':'Explore programmes',()=>mission?
       review(mission.goal,{criteria:mission.criteria,mode:'Saved criteria'},mission):go('Discover'))
-    add(section,'small','You decide what to save. Scout never submits applications.')
+    add(section,'small','You decide what to save. Atlas never submits applications.')
   }
   function finding(parent,f){
     const item=add(parent,'details','','scResult')
@@ -150,7 +240,7 @@ export async function workspace({api,add,tab,data,go,refresh}){
     }
     const body=add(item,'div','','scBody')
     add(body,'h3',label(f.eligibility.status))
-    for(const text of [...f.eligibility.excluded,...f.eligibility.missing,...f.eligibility.matched,...f.preferences])
+    for(const text of [...f.eligibility.excluded,...f.eligibility.missing,...f.eligibility.matched])
       add(body,'p',text)
     const unknown=add(body,'details','')
     add(unknown,'summary','Conditions to verify ('+f.eligibility.unknown.length+')')
@@ -187,6 +277,12 @@ export async function workspace({api,add,tab,data,go,refresh}){
       }
       add(row,'p',t.done?'Done':(t.mandatory?'Required':'Suggested')+' · '+t.days+' days · '+
         (t.slack<0?'Short by '+(-t.slack)+' days':t.slack+' days spare'))
+      if(t.excerpt){
+        const proof=add(row,'details','')
+        add(proof,'summary','Instructions · due '+t.deadline)
+        add(proof,'p',t.excerpt)
+      }
+      if(!t.id)action(row,'Dismiss suggestion',()=>refresh(()=>api('roadmap/'+t.application+'/dismiss','POST')))
       if(!t.done){
         const field=add(add(row,'label','Start by '),'input','')
         field.type='date'
@@ -209,29 +305,49 @@ export async function workspace({api,add,tab,data,go,refresh}){
       box.replaceChildren()
       activity(box,run)
       if(run.status==='running')setTimeout(()=>poll(box,rid),650)
-      else go('Scout')
+      else go('Atlas')
     }catch(e){error.textContent=e.message}
   }
   try{
-    profile=(await api('profile')).profile||{}
+    const saved=await api('profile')
+    profile=saved.profile||{}
     if(!current())return
+    if(tab==='Preparation'){
+      action(header('Preparation timeline','Parallel tasks · Edit start dates or clear to restore suggestions.'),'My plan',()=>go('My plan'))
+      return roadmap(page,await api('roadmap'))
+    }
     if(tab==='Profile'){
-      header('Your profile','Optional details help Scout check requirements. Changes apply on your next run.')
+      header('Your profile','Optional details help Atlas check requirements. Changes apply on your next run.')
       const form=add(page,'form','')
-      const values=formFields(form,['goal',...background,...criteria.filter(k=>k!=='kind')],{hours_per_week:5,...profile})
+      const values=formFields(form,['goal',...settings,...background,...criteria.filter(k=>k!=='kind')],{hours_per_week:5,prep_days:7,timezone:'Asia/Almaty',briefing_time:'08:00',frequency:'daily',language:'English',style:'balanced',daily_limit:5,...profile})
       form.onsubmit=e=>e.preventDefault()
       action(form,'Save profile',()=>refresh(()=>api('profile','PATCH',values()),'Profile saved'),true)
+      const memory=add(page,'details','','scMemory')
+      add(memory,'summary','What Atlas remembers')
+      add(memory,'p','Remove a field to reset its profile value. Manage mission text and run history separately in Atlas.')
+      for(const [key,meta] of Object.entries(saved.memory||{})){
+        const row=add(memory,'div','','scActions')
+        add(row,'b',label(key)+' · '+profile[key])
+        add(row,'small',meta.source+' · '+date(meta.updated))
+        action(row,'Forget',()=>refresh(()=>api('profile/memory/'+key,'DELETE'),'Memory removed'))
+      }
       return
     }
     const today=await api('today')
     if(!current())return
-    if(!today.missions.length&&!today.tasks.length)return goalForm()
+    if(!today.missions.length){
+      first=!profile.goal
+      if(first&&saved.draft)return onboarding(saved.draft.step,saved.draft.profile)
+      return first?welcome():goalForm()
+    }
     if(tab==='Today'){
-      action(header('Hello, '+data.username,today.last?'Last catalogue check · '+date(today.last.finished):
-        'Run a mission to check the catalogue.'),'Open Scout',()=>go('Scout'),true)
+      action(header(({Russian:'Привет, ',Kazakh:'Сәлем, ',English:'Hello, '}[profile.language]||'Hello, ')+data.username,today.last?'Last catalogue check · '+date(today.last.finished):
+        'Run a mission to check the catalogue.'),'Open Atlas',()=>go('Atlas'),true)
+      ask(page)
       const layout=add(page,'div','','scLayout')
       const feed=add(layout,'div','')
-      add(feed,'h2','Unread discoveries & changes')
+      add(feed,'h2',today.unread?(today.unread-today.changed)+' new · '+today.changed+' changed':'Your next steps')
+      if(today.last?.status==='partial')add(feed,'p','Partial check. Verify dates on the official pages.')
       if(!today.updates.length){
         add(feed,'p','No unread updates.')
         if(today.last)add(feed,'p',today.last.brief.checked+' records in the last catalogue check.')
@@ -243,10 +359,17 @@ export async function workspace({api,add,tab,data,go,refresh}){
         }
       }
       today.updates.forEach(f=>finding(feed,f))
-      roadmap(add(layout,'div',''),today.tasks)
+      const side=add(layout,'div','')
+      roadmap(side,today.tasks.filter(t=>!t.done).slice(0,3))
+      action(side,'All tasks',()=>go('Preparation'))
+      add(side,'h2','Upcoming deadlines')
+      for(const d of today.deadlines.slice(0,5))add(side,'p',(d.reminder?'Reminder · ':'')+d.deadline+' · '+d.title)
+      if(!today.deadlines.length)add(side,'p','No upcoming deadlines.')
       return
     }
-    action(header('Scout','Check the shared catalogue against your goals.'),'New mission',()=>goalForm(),true)
+    action(header('Atlas','Check the shared catalogue against your goals.'),'New mission',()=>goalForm(),true)
+    ask(page)
+    action(page,'Agent settings',()=>go('Profile'))
     const [runs,results]=await Promise.all([api('scout/runs'),api('scout/findings')])
     if(!current())return
     for(const m of today.missions){
@@ -259,11 +382,11 @@ export async function workspace({api,add,tab,data,go,refresh}){
       const side=add(layout,'div','','scLog')
       add(side,'h3',m.active?'Active':'Paused')
       add(side,'p','Last check · '+date(m.last_at))
-      if(m.active)add(side,'p','Next target · '+date(m.next_at)+' (requires scheduler)')
+      if(m.active&&m.next_at)add(side,'p','Next target · '+date(m.next_at)+' (requires scheduler)')
       const log=add(side,'div','')
       const history=runs.filter(r=>r.mission===m.id)
       if(history[0]?.status==='running')poll(log,history[0].id)
-      else if(m.active)action(buttons,'Run Scout',async()=>{
+      else if(m.active)action(buttons,'Run Atlas',async()=>{
         const r=await api('scout/missions/'+m.id+'/run','POST')
         await poll(log,r.id)
       },true)
