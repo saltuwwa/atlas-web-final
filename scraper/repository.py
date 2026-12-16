@@ -101,7 +101,7 @@ def visible(a):
 def persist(awards, owner_id, stats):
     from sqlalchemy import select
     from sqlalchemy.orm import Session
-    from models import engine, User, Opportunity, Item
+    from db.models import engine, User, Opportunity, Item
 
     with Session(engine) as db, db.begin():
         owner = db.get(User, owner_id)

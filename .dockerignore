@@ -20,3 +20,4 @@ preview.db*
 credentials
 .env.*
 !.env.example
+credentials.json

@@ -7,10 +7,11 @@ try {
 } catch {}
 </script>
 <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet"  href="/style.css?v=atlas5">
+<link rel="stylesheet"  href="/style.css?v=atlas6">
 <dialog id="access" aria-labelledby="accessTitle">
 <button id="dismiss" aria-label="Close">×</button><h2 id="accessTitle">Sign in</h2>
 <form id="auth">
+<div id="google" hidden><a class="google" href="/api/auth/google/login"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.6-3.8-12.3-9H4.4v5.7C8 41.1 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.7 28.3c-.4-1.3-.7-2.8-.7-4.3s.3-3 .7-4.3V14H4.4C2.9 17 2 20.4 2 24s.9 7 2.4 10z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.1 29.9 2 24 2 15.4 2 8 6.9 4.4 14l7.3 5.7c1.7-5.2 6.6-9 12.3-9z"/></svg>Continue with Google</a><p class="or"><span>or</span></p></div>
 <label>Username<input name="username" required pattern="[A-Za-z0-9_.\-]{3,40}" title="3–40 letters, numbers, dots, underscores or hyphens"></label>
 <label>Password<input name="password" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters"></label>
 <button id="submitAuth" value="login">Sign in</button><div id="feedback" role="status"></div>
@@ -46,7 +47,7 @@ try {
 <label><input type="checkbox"><span>Personal statement</span></label>
 <div class="tear"><span id="demoHint">Tick the last item to finish</span></div>
 </section></section>
-<footer><a href="#intro" class="logo">atlas.</a><a href="/photos/credits.html">Credits</a><a href="#intro">Back to top ↑</a></footer>
+<footer><a href="#intro" class="logo">atlas.</a><a href="/photos/credits.html">Credits</a><a href="/privacy.html">Privacy</a><a href="#intro">Back to top ↑</a></footer>
 </section>
 <section hidden id="board"><div class="bar"><h1 id="heading"></h1><span id="summary"></span><div id="actions"></div></div>
 <dialog><form id="filters"><h2>Preferences</h2>
@@ -64,6 +65,7 @@ try {
 <button>Save opportunity</button> <button type="button" class="light" id="cancel">Cancel</button></form>
 <div id="cards"></div></section>
 <section id="workspace" hidden></section>
-<link rel="stylesheet" href="/scout.css?v=atlas5">
+<link rel="stylesheet" href="/scout.css?v=atlas6">
+<link rel="stylesheet" href="/calendar.css?v=atlas6">
 <div role="status" id="notice"></div>
-</main><script type="module" src="/app.js?v=atlas5"></script></html>
+</main><script type="module" src="/app.js?v=atlas6"></script></html>

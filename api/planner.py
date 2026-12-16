@@ -1,31 +1,13 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from argon2.exceptions import VerifyMismatchError
 from sqlalchemy import select
-from models import User, Opportunity, Application, Completed, Item, database
-from schemas import BoardMove, Credentials, Listing, Change
-from services import current, hasher, token, check, commit, update, items
+from db.models import Opportunity, Application, Completed, Item, database
+from api.schemas import BoardMove, Listing, Change
+from api.services import current, check, commit, update, items
 
 router=APIRouter(prefix="/api")
 DB=Depends(database)
 ME=Depends(current)
-
-@router.post("/register",status_code=201)
-def register(data:Credentials,db=DB):
-    user=User(username=data.username.lower(),digest=hasher.hash(data.password))
-    db.add(user)
-    commit(db)
-    return token(user)
-
-@router.post("/login")
-def login(data:Credentials,db=DB):
-    user=db.scalar(select(User).filter_by(username=data.username.lower()))
-    try:
-        if user and hasher.verify(user.digest,data.password):
-            return token(user)
-    except VerifyMismatchError:
-        pass
-    raise HTTPException(401,"Incorrect username or password")
 
 @router.get("/planner")
 def planner(user=ME,db=DB):
@@ -138,4 +120,4 @@ def toggle(aid:int,iid:int,data:Change,user=ME,db=DB):
     elif row and not data.done:
         db.delete(row)
     commit(db)
-from readiness import readiness
+from api.readiness import readiness

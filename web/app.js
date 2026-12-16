@@ -1,4 +1,5 @@
 import {workspace} from './scout.js'
+import {calendar,syncGoogle,PENDING} from './calendar.js'
 const $=s=>document.querySelector(s)
 const auth=$('#auth'), editor=$('#editor'), cards=$('#cards'), notice=$('#notice')
 let token=sessionStorage.token, data, editing, busy=false, timer
@@ -242,7 +243,7 @@ auth.onsubmit=e=>{
     sessionStorage.token=token
     window.scrollTo(0,0)
     auth.reset()
-  })
+  }).then(autoSync)
 }
 function edit(o){
   editing=o?.id
@@ -498,13 +499,18 @@ function render(){
   button(account,'Sign out',logout,true)
   nav.replaceChildren()
   if(admin && tab==='Today')tab='Discover'
-  for(const title of admin?['Discover','Updates']:['Today','Discover','My plan','Professors','Atlas','Profile']){
+  for(const title of admin?['Discover','Updates']:['Today','Discover','My plan','Calendar','Professors','Atlas','Profile']){
     const el=add(nav,'button',title,tab===title?'active':'')
     el.onclick=()=>{tab=title;editor.hidden=true;query='';school='';when=title==='Discover'?'upcoming':'all';render()}
   }
-  const personal=['Today','Atlas','Profile','Preparation','Professors'].includes(tab)
+  const personal=['Today','Calendar','Atlas','Profile','Preparation','Professors'].includes(tab)
   $('#board').hidden=personal
   $('#workspace').hidden=!personal
+  if(tab==='Calendar'){
+    const arrival=landed
+    landed={}
+    return calendar({api,add,flash,landed:arrival,go:(title,id)=>{tab=title;query='';school='';when=title==='Discover'?'upcoming':'all';if(id)selected=id;render()}})
+  }
   if(personal)return workspace({api,add,tab,data,cover:image,go:title=>{tab=title;render()},refresh:run})
   const updates=tab==='Updates', plan=tab==='My plan'
   $('#heading').textContent=updates?'Updates':plan?'My plan':admin?'Manage programs':'Find a program'
@@ -673,4 +679,40 @@ function sourceInfo(panel,o){
     }
   }
 }
-if(token)run(()=>{})
+function flash(message){
+  clearTimeout(timer)
+  notice.textContent=message
+  timer=setTimeout(()=>notice.textContent='',4000)
+}
+let synced=false
+async function autoSync(){
+  if(synced||!data||data.role!=='student'||tab==='Calendar')return
+  synced=true
+  try{
+    const message=await syncGoogle(api,await api('calendar'))
+    if(message)flash(message)
+  }catch{}
+}
+const googleErrors={state:'The Google sign-in took too long or was opened in another browser. Try again.',
+  denied:'Google access was cancelled.',google:'Google did not respond. Try again.',
+  unverified:'Your Google email address is not verified. Verify it with Google or use a username and password.',
+  scope:'Atlas needs permission to add events to your calendar. Tick the Google Calendar box and try again.'}
+let landed={}
+const arrival=new URLSearchParams(location.hash.slice(1))
+if(['token','calendar','google_error'].some(k=>arrival.has(k))){
+  history.replaceState(null,'',location.pathname+location.search)
+  // A token is accepted only in the tab that started Google sign-in, so a crafted link cannot sign her into another account.
+  const started=sessionStorage.getItem('atlas.googleLogin')
+  sessionStorage.removeItem('atlas.googleLogin')
+  if(arrival.get('token')&&started)token=sessionStorage.token=arrival.get('token')
+  if(arrival.get('calendar')==='connected'){tab='Calendar';landed={connected:true}}
+  const failure=arrival.get('google_error')
+  if(failure){
+    const message=googleErrors[failure]||googleErrors.google
+    if(arrival.get('flow')==='calendar'&&token){sessionStorage.removeItem(PENDING);tab='Calendar';landed={error:message}}
+    else if(!token){enter('login');$('#feedback').textContent=message}
+  }
+}
+fetch('/api/config').then(r=>r.json()).then(c=>{$('#google').hidden=!c.google}).catch(()=>{})
+$('#google a').onclick=()=>sessionStorage.setItem('atlas.googleLogin','1')
+if(token)run(()=>{}).then(autoSync)
