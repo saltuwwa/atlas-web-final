@@ -40,7 +40,7 @@ async function api(path,method='GET',body){
   if(res.status===401 && token) logout()
   if(!res.ok){
     const detail=(await res.json()).detail
-    throw Error(Array.isArray(detail)?detail.map(d=>d.loc.at(-1)+' — '+d.msg).join(', '):detail||'Request failed')
+    throw Error(Array.isArray(detail)?detail.map(d=>d.loc.at(-1)+': '+d.msg).join(', '):detail||'Request failed')
   }
   return res.json()
 }
@@ -75,7 +75,21 @@ function enter(mode){
   scheduleSlide()
   auth.elements.username.focus()
 }
-document.querySelectorAll('[data-entry]').forEach(btn=>btn.onclick=()=>enter(btn.dataset.entry))
+const entries=[...document.querySelectorAll('[data-entry]')]
+for(const btn of entries){
+  btn.dataset.label=btn.innerHTML
+  btn.onclick=()=>data?render():enter(btn.dataset.entry)
+}
+function showLanding(){
+  $('header').hidden=true
+  $('#board').hidden=true
+  $('#workspace').hidden=true
+  $('#intro').hidden=false
+  for(const btn of entries)btn.innerHTML=data?(btn.dataset.entry==='login'?'Open workspace':'Open my workspace <span>→</span>'):btn.dataset.label
+  scrollTo({top:0})
+  scheduleSlide()
+}
+$('#home').onclick=showLanding
 $('#dismiss').onclick=()=>access.close()
 access.onclose=()=>auth.reset()
 $('#switchAuth').onclick=()=>enter(submitAuth.value==='login'?'register':'login')
@@ -496,6 +510,7 @@ function render(){
     if(when==='open')return openNow(o)
     if(when==='past')return expired(o)
     if(when==='soon')return !expired(o)&&days(o)<=30
+    if(when==='upcoming')return available(o)
     return when==='all'||!expired(o)
   })
   cards.replaceChildren()
