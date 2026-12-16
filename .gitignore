@@ -3,7 +3,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 .git/
-
+credentials.json
 .folio/
 .localdb/
 .install.log
