@@ -114,7 +114,7 @@ the day to start each document, and can add them to Google Calendar.
 | AI (optional) | Amazon Bedrock or Vercel AI Gateway, off unless `SCOUT_LLM_ENABLED`, with a daily budget |
 | Research data | OpenAlex API for the Professors search |
 | Tests | pytest on a separate `folio_test` database, a Playwright browser scenario |
-| Deployment | Docker Compose locally, Vercel with Neon PostgreSQL in production |
+| Deployment | Docker Compose locally, Vercel with Supabase PostgreSQL in production |
 
 ## Project layout
 
@@ -135,6 +135,12 @@ the day to start each document, and can add them to Google Calendar.
 Install Docker Desktop with Compose v2 and start Docker. From this directory run `sh deploy/setup.sh` in a terminal with OpenSSL. The first build needs internet access. Save the random coordinator password printed on first setup. Three fictional scholarships use dates relative to setup. Visit http://localhost:8000 and sign in as coordinator or register a student. API documentation is at /docs.
 
 Setup generates local secrets in .env and applies migrations with `alembic -c db/alembic.ini upgrade head`. Keep .env private and retain it for the existing database volume. Stop with `docker compose down` and restart with `docker compose up -d`. Use `docker compose logs web` for startup errors. This configuration is for local coursework only.
+
+On Vercel the app reads `DATABASE_URL`, or `POSTGRES_URL` from the Supabase integration when `DATABASE_URL` is unset
+(the `supa=` parameter is dropped and prepared statements are off on the transaction pooler, port 6543). It also needs
+`JWT_SECRET`, and `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` for Google. Apply migrations before deploying new code,
+from a machine that can reach the database, with the direct URL (`POSTGRES_URL_NON_POOLING`, port 5432):
+`DATABASE_URL=... python -m alembic -c db/alembic.ini upgrade head`.
 
 ## Verify
 

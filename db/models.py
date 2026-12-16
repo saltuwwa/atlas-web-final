@@ -1,4 +1,5 @@
 import os
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from dotenv import load_dotenv
 from sqlalchemy import Column, Integer, String, Date, DateTime, ForeignKey, UniqueConstraint, Boolean, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session
@@ -9,16 +10,27 @@ load_dotenv()
 
 
 def database_url():
-    url = os.environ.get("DATABASE_URL", "").strip()
+    # Vercel's Supabase integration provides SUPABASE_POSTGRES_URL rather than DATABASE_URL.
+    url = (os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_POSTGRES_URL") or "").strip()
     if not url:
-        raise RuntimeError("Set DATABASE_URL to a PostgreSQL connection string")
+        raise RuntimeError("Set DATABASE_URL (or SUPABASE_POSTGRES_URL) to a PostgreSQL connection string")
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
-            return "postgresql+psycopg://" + url[len(prefix):]
-    return url
+            url = "postgresql+psycopg://" + url[len(prefix):]
+            break
+    base, _, query = url.partition("?")
+    # Supabase adds supa=..., Prisma-style URLs pgbouncer=true; libpq refuses both.
+    query = urlencode([(k, v) for k, v in parse_qsl(query) if k not in ("supa", "pgbouncer")])
+    return base + "?" + query if query else base
 
 
-engine = create_engine(database_url(), pool_pre_ping=True)
+def connect_args(url):
+    # Supabase's transaction pooler (port 6543) cannot keep prepared statements between transactions.
+    return {"prepare_threshold": None} if url.startswith("postgresql+psycopg") and urlsplit(url).port == 6543 else {}
+
+
+url = database_url()
+engine = create_engine(url, pool_pre_ping=True, connect_args=connect_args(url))
 
 def database():
     with Session(engine) as session:
