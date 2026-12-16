@@ -51,7 +51,7 @@ def planner(user=ME,db=DB):
             archived=bool((o.discovery or {}).get("archived")),
             ready=bool(app) and (not o.import_key or any(d.mandatory for d in docs)) and readiness(docs,done),
             documents=[dict(id=d.id,label=d.label,required=d.mandatory,done=d.id in done) for d in docs]))
-    return dict(username=user.username,role=user.role,listings=result)
+    return dict(username=user.username,name=user.name,role=user.role,listings=result)
 
 @router.post("/opportunities",status_code=201)
 def create(data:Listing,user=ME,db=DB):

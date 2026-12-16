@@ -90,14 +90,15 @@ def back(fragment):
 def member(db,person):
     """The Atlas student behind a Google account, created on first sign-in. Identity is Google's sub, never the email."""
     sub,email=str(person["sub"]),person["email"].lower()
+    full=" ".join(str(person.get("name") or "").split())[:100] or None
     stem=re.sub(r"[^a-z0-9_.-]","",email.split("@")[0])[:30]
     if len(stem)<3:
         stem="student"
     for _ in range(5):
         user=db.scalar(select(User).filter_by(google_sub=sub))
         if user:
-            if user.email!=email:
-                user.email=email
+            if (user.email,user.name)!=(email,full or user.name):
+                user.email,user.name=email,full or user.name
                 db.commit()
             return user
         name,n=stem,1
@@ -105,7 +106,7 @@ def member(db,person):
             n+=1
             name=stem+str(n)
         # No password exists for this account: the digest is of a secret nobody keeps, so /api/login always refuses.
-        db.add(User(username=name,digest=hasher.hash(token_hex(32)),email=email,google_sub=sub))
+        db.add(User(username=name,digest=hasher.hash(token_hex(32)),email=email,google_sub=sub,name=full))
         try:
             db.commit()
         except IntegrityError:

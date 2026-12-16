@@ -26,6 +26,8 @@ def prepare_preview():
         columns = {c["name"] for c in inspect(conn).get_columns("users")}
         if "email" not in columns:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR")
+        if "name" not in columns:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN name VARCHAR")
         if "google_sub" not in columns:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN google_sub VARCHAR")
             conn.exec_driver_sql("CREATE UNIQUE INDEX uq_users_google_sub ON users(google_sub)")

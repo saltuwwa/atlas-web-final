@@ -267,7 +267,7 @@ erDiagram
 ```
 
 Уникальные ограничения из исходного задания сохранены: `UNIQUE(applications.student, opportunity)` — одна заявка на программу;
-`UNIQUE(checklist_items.opportunity, label)`. Миграции: `db/migrations/versions/initial.py → discovery.py → board.py → scout01_scout.py → google01_google.py`.
+`UNIQUE(checklist_items.opportunity, label)`. Миграции: `db/migrations/versions/initial.py → discovery.py → board.py → scout01_scout.py → google01_google.py → name01_name.py`.
 `google01` добавляет `users.email`, `users.google_sub` (уникальный), таблицы `google_tokens` и `calendar_events`.
 
 ---

@@ -47,6 +47,7 @@ class User(Base):
     role = Column(String, default="student", nullable=False)
     email = Column(String)
     google_sub = Column(String)
+    name = Column(String)
     __table_args__ = (UniqueConstraint("google_sub",name="uq_users_google_sub"),)
 
 class Opportunity(Base):

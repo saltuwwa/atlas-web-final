@@ -319,3 +319,9 @@
 .scDraft textarea{width:100%;font:inherit;font-size:15px;line-height:1.5;padding:14px;border-radius:10px}
 @media (max-width:760px){.scProfSearch{grid-template-columns:minmax(0,1fr)}.scProfTop{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.scProf,.scWaiting:before{animation:none}}
+
+/* Signed-in page load: skeleton in place of the landing page until the plan arrives */
+#booting{display:none;--soft:#f4f6fa;--edge:#e3e6ec}
+[data-theme=dark] #booting{--soft:#141d2e;--edge:#2a3549}
+[data-session] #intro{display:none}
+[data-session] #booting{display:grid;max-width:1180px;margin:auto;padding:clamp(28px,5vw,64px) var(--pad) 120px}

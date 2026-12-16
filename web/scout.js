@@ -186,14 +186,14 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
       '',
       'Dear Professor '+lastName(person.name)+',',
       '',
-      'My name is '+data.username+', and I am a '+year+level+' student in '+(p.field||'[your major]')+' at '+(p.university||'[your university]')+'.'+
+      'My name is '+(data.name||'[your name]')+', and I am a '+year+level+' student in '+(p.field||'[your major]')+' at '+(p.university||'[your university]')+'.'+
         (paper?' I recently read your paper “'+paper.title+'”'+(paper.year?' ('+paper.year+')':'')+', and [one sentence, in your own words, on what you found interesting and why].':''),
       '',
       'I am very interested in '+topic+(programme?' and I am applying to '+programme:'')+'. Would there be a possibility to work in your group'+(p.period?' in '+p.period:'')+'?',
     ]
     const background=[p.research,p.achievements].filter(Boolean).join(' ')
     if(background)lines.push('','A little about me: '+background)
-    lines.push('','I have attached my CV and transcript. Thank you very much for your time.','','Best regards,',data.username)
+    lines.push('','I have attached my CV and transcript. Thank you very much for your time.','','Best regards,',data.name||'[your name]')
     return lines.join('\n')
   }
   async function professors(){
