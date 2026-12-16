@@ -1,6 +1,8 @@
 # web-final · atlas. Scholarship Deadline Planner
 
-CSS225 topic 12. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
+CSS 225 · Team T11 · Handbook topic 12.
+
+For the assessed demo, use [PostgreSQL setup](#start) and [verification](#verify). The [team rehearsal](docs/defence.md) includes the timed demo and individual questions. Local demonstration with FastAPI, SQLAlchemy 2, PostgreSQL, Alembic and a vanilla JavaScript client.
 
 ## Local preview with imported scholarships
 
@@ -67,23 +69,79 @@ Run `docker compose exec web python -m pytest -q`. API tests migrate the separat
 
 ```mermaid
 erDiagram
+    USERS {
+        int id PK
+        string username UK
+        string digest
+        string role
+    }
+    OPPORTUNITIES {
+        int id PK
+        int owner FK
+        string title
+        string description
+        date deadline
+        string import_key UK
+        jsonb discovery
+    }
+    APPLICATIONS {
+        int id PK
+        int student FK
+        int opportunity FK
+        boolean started
+    }
+    CHECKLIST_ITEMS {
+        int id PK
+        int opportunity FK
+        string label
+        boolean mandatory
+    }
+    COMPLETED {
+        int application PK,FK
+        int item PK,FK
+    }
     USERS ||--o{ OPPORTUNITIES : manages
     USERS ||--o{ APPLICATIONS : saves
     OPPORTUNITIES ||--o{ APPLICATIONS : attracts
-    OPPORTUNITIES ||--|{ CHECKLIST_ITEMS : requires
+    OPPORTUNITIES ||--o{ CHECKLIST_ITEMS : requires
     APPLICATIONS ||--o{ COMPLETED : records
     CHECKLIST_ITEMS ||--o{ COMPLETED : identifies
 ```
 
-Only owners can edit their opportunities. Application uniqueness uses student and opportunity IDs. The completed table stores one row per checked item per application. The API verifies ownership and document membership. Readiness is calculated on read. A renamed document starts unchecked. Deleting an opportunity cascades to applications. Past dates remain visible for planning. Ready describes documents only. No submissions, uploads, feeds or eligibility predictions.
+Only owners can edit their opportunities. Application uniqueness uses student and opportunity IDs. The completed table stores one row per checked item per application. The API verifies ownership and document membership. Readiness is calculated on read. A renamed document starts unchecked. Deleting an opportunity cascades to applications. Past dates remain visible for planning. Ready describes documents only. A board move to Ready opens the missing requirements. The server rejects incomplete moves with HTTP 409. A program with no confirmed mandatory items stays locked. Imported dates and document lists need verification against their university source.
+
+### Reproducible checks
+
+The GitLab CI job runs pytest on a disposable PostgreSQL service. Locally, use the Compose test command above. The test database must be named folio_test. To verify persistence, keep a second browser signed in, run `docker compose restart web`, wait for /docs to respond and reload My plan. The checkmarks should survive.
+
+To import the bundled snapshot in Docker after setup, first identify the coordinator with `docker compose exec db psql -U postgres -d folio -c "SELECT id, username FROM users WHERE role='coordinator'"`. Set OWNER_ID to that numeric ID in your shell and run the following from the project root.
+
+```sh
+docker compose exec -T -e SCRAPER_OWNER_ID="$OWNER_ID" web python - <<'PY'
+import json, os
+from collections import Counter
+from pathlib import Path
+from scraper.repository import persist
+from scraper.schemas import Award
+
+awards = [Award.model_validate(row) for row in json.loads(Path("scraper/opportunities.json").read_text())]
+stats = Counter()
+persist(awards, int(os.environ["SCRAPER_OWNER_ID"]), stats)
+print(stats)
+PY
+```
+
+Use Edit preferences and All deadlines to see older imports. To refresh from the university websites, run `docker compose exec -T -e SCRAPER_OWNER_ID="$OWNER_ID" web python -m scraper.run --database`. The live collector requires network access.
 
 ## Contribution record
 
-| Area | Contributor | Evidence |
-|---|---|---|
-| API and accounts | Unassigned | Pending |
-| Database and migrations | Unassigned | Pending |
-| Interface | Unassigned | Pending |
-| Tests and documentation | Unassigned | Pending |
+The evidence column reflects the available GitHub history. Confirm individual authorship and add each student's own GitLab merge request and peer review before submission.
 
-AI disclosure — Codex generated the implementation, tests and documentation. Record actual team work and GitLab merge requests before submission.
+| Member | Area for defence | Evidence available |
+|---|---|---|
+| Aizhamal Bozanbay | Frontend, board and integration | 3091947 and 1c7b4e8 |
+| Saltanat Tugayeva | Scholarship collection and import | 59ad9fe and PR #1 |
+| Olzhas Bekosken | Database, migrations and coordinator CRUD | Assigned area, individual contribution to verify |
+| Sayat Yertay | Authentication and student applications | Assigned area, individual contribution to verify |
+
+AI disclosure — Codex assisted with implementation, tests, debugging, documentation and defence preparation. The team should review generated changes, reproduce the tests and describe individual work accurately.
