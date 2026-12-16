@@ -6,7 +6,8 @@ try {
   document.documentElement.dataset.theme=localStorage.getItem('atlas.theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
 } catch {}
 </script>
-<link rel="stylesheet"  href="/style.css?v=scenes9">
+<link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet"  href="/style.css?v=atlas2">
 <dialog id="access" aria-labelledby="accessTitle">
 <button id="dismiss" aria-label="Close">×</button><h2 id="accessTitle">Sign in</h2>
 <form id="auth">
@@ -14,7 +15,7 @@ try {
 <label>Password<input name="password" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters"></label>
 <button id="submitAuth" value="login">Sign in</button><div id="feedback" role="status"></div>
 <button type="button" id="switchAuth" class="link">Register as student</button></form></dialog>
-<header hidden><strong>atlas.</strong><nav></nav><button type="button" class="themeSwitch" aria-label="Switch to dark theme"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g></svg></button><span id="account"></span></header>
+<header hidden><button type="button" class="logo" id="home" aria-label="atlas. home page">atlas.</button><nav></nav><button type="button" class="themeSwitch" aria-label="Switch to dark theme"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g></svg></button><span id="account"></span></header>
 <main><section id="intro">
 <div class="vista"><picture><source id="portrait" media="(max-width:850px)" srcset="/photos/scene-0-sm.webp"><img id="scene" src="/photos/scene-0.webp" alt="Graduates throwing their caps into the air" fetchpriority="high"></picture>
 <div class="top"><a class="logo" href="#intro">atlas.</a><a href="#programs">Scholarships</a><a href="#guide">How it works</a>
@@ -63,6 +64,6 @@ try {
 <button>Save opportunity</button> <button type="button" class="light" id="cancel">Cancel</button></form>
 <div id="cards"></div></section>
 <section id="workspace" hidden></section>
-<link rel="stylesheet" href="/scout.css">
+<link rel="stylesheet" href="/scout.css?v=atlas2">
 <div role="status" id="notice"></div>
-</main><script type="module" src="/app.js?v=scenes9"></script></html>
+</main><script type="module" src="/app.js?v=atlas2"></script></html>
