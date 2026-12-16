@@ -295,3 +295,27 @@
 #workspace .scLiveCheck .scMiss{margin-top:6px;font-size:14px}
 #workspace .scLiveCheck .link{display:block;margin-top:6px;padding:0;background:none;border:0;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px}
 @media (prefers-reduced-motion:reduce){.scLiveCheck,.scLiveCheck.busy p:before{animation:none}}
+
+/* Professors */
+.scProfSearch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+.scProfSearch label{margin:0;font-weight:600;font-size:14px}
+.scProfSearch input{margin:6px 0 0}
+.scProfs{margin-top:28px}
+.scWaiting{color:var(--muted)}
+.scWaiting:before{content:"";display:inline-block;width:8px;height:8px;margin-right:10px;border-radius:50%;background:var(--blue);animation:scBlink 1s ease-in-out infinite}
+@keyframes scBlink{50%{opacity:.25}}
+#workspace .scProfHead{margin:0 0 8px;color:var(--muted)}
+.scProf{padding:22px 0;border-top:1px solid var(--edge);animation:scIn .3s var(--ease) both}
+.scProfTop{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+#workspace .scProf h3{margin:0;font-size:20px}
+.scProfTop small{color:var(--muted)}
+.scProfLinks{display:flex;gap:14px;font-size:14px;white-space:nowrap}
+#workspace .scProf h4{margin:14px 0 6px;font-size:14px;color:var(--muted);font-weight:600}
+.scPapers{margin:0;padding-left:18px}
+.scPapers li{margin:4px 0;line-height:1.4}
+#workspace .scPapers small{display:inline;color:var(--muted);margin-left:6px}
+.scProf .scChips{margin-top:10px}
+.scDraft:not(:empty){margin-top:12px}
+.scDraft textarea{width:100%;font:inherit;font-size:15px;line-height:1.5;padding:14px;border-radius:10px}
+@media (max-width:760px){.scProfSearch{grid-template-columns:minmax(0,1fr)}.scProfTop{flex-direction:column}}
+@media (prefers-reduced-motion:reduce){.scProf,.scWaiting:before{animation:none}}
