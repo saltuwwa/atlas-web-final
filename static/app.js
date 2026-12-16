@@ -1,4 +1,3 @@
-import {photos} from './photos/catalog.js'
 import {workspace} from './scout.js'
 const $=s=>document.querySelector(s)
 const auth=$('#auth'), editor=$('#editor'), cards=$('#cards'), notice=$('#notice')
@@ -40,7 +39,7 @@ async function api(path,method='GET',body){
   if(res.status===401 && token) logout()
   if(!res.ok){
     const detail=(await res.json()).detail
-    throw Error(Array.isArray(detail)?detail.map(d=>d.loc.at(-1)+' — '+d.msg).join(', '):detail||'Request failed')
+    throw Error(Array.isArray(detail)?detail.map(d=>d.loc.at(-1)+': '+d.msg).join(', '):detail||'Request failed')
   }
   return res.json()
 }
@@ -75,7 +74,21 @@ function enter(mode){
   scheduleSlide()
   auth.elements.username.focus()
 }
-document.querySelectorAll('[data-entry]').forEach(btn=>btn.onclick=()=>enter(btn.dataset.entry))
+const entries=[...document.querySelectorAll('[data-entry]')]
+for(const btn of entries){
+  btn.dataset.label=btn.innerHTML
+  btn.onclick=()=>data?render():enter(btn.dataset.entry)
+}
+function showLanding(){
+  $('header').hidden=true
+  $('#board').hidden=true
+  $('#workspace').hidden=true
+  $('#intro').hidden=false
+  for(const btn of entries)btn.innerHTML=data?(btn.dataset.entry==='login'?'Open workspace':'Open my workspace <span>→</span>'):btn.dataset.label
+  scrollTo({top:0})
+  scheduleSlide()
+}
+$('#home').onclick=showLanding
 $('#dismiss').onclick=()=>access.close()
 access.onclose=()=>auth.reset()
 $('#switchAuth').onclick=()=>enter(submitAuth.value==='login'?'register':'login')
@@ -260,17 +273,34 @@ const available=o=>!expired(o)&&!o.archived&&o.opportunity_status!=='closed'
 const openNow=o=>available(o)&&(!o.imported||o.opportunity_status==='open')
 const due=o=>o.archived?'Archived':o.opportunity_status==='closed'?'Closed':expired(o)?'Deadline passed':days(o)===0?'Due today':days(o)===1?'Due tomorrow':days(o)+' days left'
 const mandatory=o=>o.documents.filter(d=>d.required)
-function photoId(o){
-  const key=o.source_url || o.title
-  if(Object.hasOwn(photos,key))return photos[key]
-  const gallery=Object.values(photos)
-  return gallery[(o.id-1)%gallery.length]
+const tints={australia:'#1d5c4b','new zealand':'#1f3d63',japan:'#8a2c3b',switzerland:'#3b3f57','united states':'#28427f','united kingdom':'#4b3a6e',germany:'#3a3d42',canada:'#7a2f2a',netherlands:'#9a4a1c',singapore:'#5a2f61',korea:'#2a5560',china:'#7d2b2b',france:'#2c4470'}
+const palette=Object.values(tints)
+function seed(text){
+  let h=2166136261
+  for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619)
+  return h>>>0
+}
+function shortName(name){
+  const plain=(name||'Independent').replace(/^The\s+/i,'').replace(/^University of\s+/i,'').replace(/\s+University$/i,'').trim()
+  const words=plain.split(/\s+/)
+  if(words.length===1||plain.length<=12)return plain
+  if(/^[A-Z]{2,}/.test(words[0]))return words[0]
+  return words.filter(w=>/^[A-Z]/.test(w)).map(w=>w[0]).join('').slice(0,5)
 }
 function image(parent,o){
-  const img=add(parent,'img','')
-  img.alt=''
-  if(parent.tagName==='BUTTON')img.loading='lazy'
-  img.src='/photos/'+photoId(o)+'.webp'
+  const h=seed(o.source_url||o.title), country=(o.country||'').toLowerCase()
+  const cover=add(parent,'div','','cover')
+  cover.setAttribute('aria-hidden','true')
+  cover.style.setProperty('--tint',tints[country]||palette[h%palette.length])
+  cover.style.setProperty('--x',20+h%60+'%')
+  cover.style.setProperty('--y',15+(h>>7)%70+'%')
+  cover.style.setProperty('--x2',(h>>13)%100+'%')
+  cover.style.setProperty('--y2',(h>>19)%100+'%')
+  cover.style.setProperty('--gap',7+(h>>3)%5+'px')
+  add(cover,'b',shortName(o.university))
+  add(cover,'span',o.country||'International')
+  if(o.deadline&&!Number.isNaN(date(o).getTime()))
+    add(cover,'time',date(o).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}))
 }
 let boardView=sessionStorage.planView!=='list'
 let expanded=null
@@ -410,7 +440,7 @@ function renderBoard(list){
       open.onclick=()=>{selected=o.id;boardView=false;sessionStorage.planView='list';render()
         if(matchMedia('(max-width:760px)').matches)$('article').scrollIntoView()}
       image(open,o)
-      open.querySelector('img').draggable=false
+      open.querySelector('.cover')?.setAttribute('draggable','false')
       const text=add(open,'span','')
       add(text,'small',o.university||'Scholarship')
       add(text,'span',o.title,'name')
@@ -465,7 +495,7 @@ function render(){
   const personal=['Today','Atlas','Profile','Preparation'].includes(tab)
   $('#board').hidden=personal
   $('#workspace').hidden=!personal
-  if(personal)return workspace({api,add,tab,data,go:title=>{tab=title;render()},refresh:run})
+  if(personal)return workspace({api,add,tab,data,cover:image,go:title=>{tab=title;render()},refresh:run})
   const updates=tab==='Updates', plan=tab==='My plan'
   $('#heading').textContent=updates?'Updates':plan?'My plan':admin?'Manage programs':'Find a program'
   filters.elements.when.value=when
@@ -496,6 +526,7 @@ function render(){
     if(when==='open')return openNow(o)
     if(when==='past')return expired(o)
     if(when==='soon')return !expired(o)&&days(o)<=30
+    if(when==='upcoming')return available(o)
     return when==='all'||!expired(o)
   })
   cards.replaceChildren()
