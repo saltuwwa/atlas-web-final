@@ -1,4 +1,9 @@
-"""No SDK calls by default. Reserve the entire request before issuing Converse."""
+"""No LLM calls by default. Reserve the entire request before calling the model.
+
+Two transports share the same budget, cache and validation:
+- bedrock: Amazon Bedrock Converse through the AWS SDK credential chain (default).
+- gateway: Vercel AI Gateway, authenticated by the deployment's Vercel OIDC token.
+"""
 
 import hashlib
 import json
@@ -63,11 +68,16 @@ class Bedrock:
             return None, "offline: " + type(exc).__name__
 
     def _request(self, purpose, data, schema):
-        import boto3
-        from botocore.config import Config
-
-        model = os.environ["BEDROCK_MODEL_ID"]
-        region = os.environ["AWS_REGION"]
+        backend = os.getenv("SCOUT_LLM_PROVIDER", "bedrock").lower()
+        if backend == "gateway":
+            model = os.environ["SCOUT_GATEWAY_MODEL"]
+            region = "gateway"
+            if not (os.getenv("AI_GATEWAY_API_KEY") or os.getenv("VERCEL_OIDC_TOKEN")):
+                return None, "offline: no gateway credentials"
+        else:
+            backend = "bedrock"
+            model = os.environ["BEDROCK_MODEL_ID"]
+            region = os.environ["AWS_REGION"]
         limit = int(os.getenv("SCOUT_MAX_INPUT_TOKENS", "12288"))
         output = int(os.getenv("SCOUT_MAX_OUTPUT_TOKENS", "800"))
         budget = float(os.getenv("SCOUT_DAILY_BUDGET_USD", "0"))
@@ -111,7 +121,7 @@ class Bedrock:
                 select(Usage).filter_by(digest=digest).order_by(Usage.id.desc())
             )
             if purpose == "public" and previous and previous.result:
-                return schema.model_validate(previous.result), "bedrock cache"
+                return schema.model_validate(previous.result), backend + " cache"
             if (
                 previous
                 and previous.metrics["state"] == "reserved"
@@ -134,34 +144,17 @@ class Bedrock:
         metrics = dict(usd=reserve, state="unconfirmed")
         result = None
         try:
-            runtime = boto3.client(
-                "bedrock-runtime",
-                region_name=region,
-                config=Config(
-                    connect_timeout=3,
-                    read_timeout=12,
-                    retries={"total_max_attempts": 1},
-                ),
-            )
-            response = runtime.converse(
-                modelId=model,
-                system=[{"text": instructions}],
-                messages=[{"role": "user", "content": [{"text": data}]}],
-                inferenceConfig={"maxTokens": output, "temperature": 0},
-            )
-            counts = response["usage"]
-            tokens = counts["inputTokens"], counts["outputTokens"]
+            call = gateway if backend == "gateway" else converse
+            reply, tokens = call(model, region, instructions, data, output)
             metrics = dict(
                 usd=sum(t * r for t, r in zip(tokens, rates)) / 1e6,
                 input=tokens[0],
                 output=tokens[1],
                 state="invalid",
             )
-            result = schema.model_validate_json(
-                response["output"]["message"]["content"][0]["text"]
-            )
+            result = schema.model_validate_json(unwrap(reply))
             metrics["state"] = "valid"
-            return result, "bedrock"
+            return result, backend
         finally:
             with Session(engine) as db, db.begin():
                 record = db.get(Usage, row.id)
@@ -172,3 +165,61 @@ class Bedrock:
                     if result and purpose == "public"
                     else None
                 )
+
+
+def unwrap(reply):
+    """Models sometimes wrap JSON in a Markdown fence; validation stays strict."""
+    reply = reply.strip()
+    if reply.startswith("```"):
+        reply = reply.split("\n", 1)[1] if "\n" in reply else ""
+        reply = reply.rsplit("```", 1)[0]
+    return reply.strip()
+
+
+def converse(model, region, instructions, data, output):
+    import boto3
+    from botocore.config import Config
+
+    runtime = boto3.client(
+        "bedrock-runtime",
+        region_name=region,
+        config=Config(connect_timeout=3, read_timeout=12, retries={"total_max_attempts": 1}),
+    )
+    response = runtime.converse(
+        modelId=model,
+        system=[{"text": instructions}],
+        messages=[{"role": "user", "content": [{"text": data}]}],
+        inferenceConfig={"maxTokens": output, "temperature": 0},
+    )
+    counts = response["usage"]
+    return (
+        response["output"]["message"]["content"][0]["text"],
+        (counts["inputTokens"], counts["outputTokens"]),
+    )
+
+
+def gateway(model, region, instructions, data, output):
+    import httpx
+
+    token = os.getenv("AI_GATEWAY_API_KEY") or os.getenv("VERCEL_OIDC_TOKEN")
+    response = httpx.post(
+        "https://ai-gateway.vercel.sh/v1/chat/completions",
+        headers={"Authorization": "Bearer " + token},
+        json=dict(
+            model=model,
+            messages=[
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": data},
+            ],
+            max_tokens=output,
+            temperature=0,
+        ),
+        timeout=httpx.Timeout(20, connect=5),
+    )
+    response.raise_for_status()
+    body = response.json()
+    counts = body["usage"]
+    return (
+        body["choices"][0]["message"]["content"],
+        (counts["prompt_tokens"], counts["completion_tokens"]),
+    )
