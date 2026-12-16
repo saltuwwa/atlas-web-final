@@ -294,7 +294,14 @@ export async function workspace({api,add,tab,data,go,refresh}){
   }
   function activity(parent,run){
     add(parent,'b',label(run.status)+' · '+date(run.started))
-    for(const event of run.events)add(parent,'p',date(event.at)+' · '+event.message)
+    const steps={LOAD_CONTEXT:'Context',REVIEW_GOALS:'Goals',IDENTIFY_INFORMATION_GAPS:'Gaps',PLAN_ACTIONS:'Plan',SELECT_TOOLS:'Tools',EXECUTE_TOOLS:'Run',VERIFY_RESULTS:'Verify',UPDATE_MEMORY:'Memory',UPDATE_RECOMMENDATIONS:'Recommendations',GENERATE_BRIEF:'Brief',SCHEDULE_NEXT_RUN:'Schedule'}
+    const list=add(parent,'ol','','scSteps')
+    for(const event of run.events){
+      const item=add(list,'li','')
+      add(item,'small',[steps[event.operation]||label(event.operation||''),date(event.at)].filter(Boolean).join(' · '))
+      add(item,'span',event.message)
+    }
+    if(run.brief.planner)add(parent,'p','Planner · '+run.brief.planner)
     if(run.brief.sources)add(parent,'p','Catalogue sources · '+(run.brief.sources.join(', ')||'None'))
   }
   async function poll(box,rid){
