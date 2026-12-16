@@ -1,6 +1,6 @@
 # web-final · atlas. Scholarship Deadline Planner
 
-**Live:** https://atlas-planner-flame.vercel.app (deployed from `main`)
+**Live:** https://atlas-planner-sdu.vercel.app (deployed from `main`)
 
 ### Deploying on Vercel
 
