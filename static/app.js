@@ -48,7 +48,14 @@ async function run(action,message=''){
   busy=true
   $('main').inert=true
   clearTimeout(timer)
-  if(access.open){auth.inert=true;$('#feedback').textContent='Loading…'}else notice.textContent='Loading…'
+  const label=submitAuth.textContent
+  if(access.open){
+    auth.inert=true
+    $('#feedback').textContent=''
+    submitAuth.textContent=submitAuth.value==='register'?'Creating your account…':'Signing in…'
+    submitAuth.classList.add('busy')
+    submitAuth.setAttribute('aria-busy','true')
+  }else notice.textContent='Loading…'
   try{
     await action()
     data=await api('planner')
@@ -59,7 +66,10 @@ async function run(action,message=''){
     if(access.open)$('#feedback').textContent=e.message
     else notice.textContent=e.message+' · Refresh to reload.'
     if(data)render()
-  }finally{auth.inert=false;busy=false;$('main').inert=false}
+  }finally{
+    auth.inert=false;busy=false;$('main').inert=false
+    if(submitAuth.classList.contains('busy')){submitAuth.textContent=label;submitAuth.classList.remove('busy');submitAuth.removeAttribute('aria-busy')}
+  }
 }
 const access=$('#access'), submitAuth=$('#submitAuth')
 function enter(mode){

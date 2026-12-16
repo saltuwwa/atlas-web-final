@@ -566,8 +566,9 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
         +(fresh-changed&&changed?' and ':'')+(changed?changed+' changed':'')+' since your last visit':'Nothing new since your last visit'
       const hero=add(page,'section','','scHero')
       const hi=add(hero,'div','','scHi')
-      Object.assign(add(hi,'img','','scAvatar'),{src:'/photos/atlas-cat.webp',alt:'',width:72,height:72})
-      add(hi,'h1',greeting())
+      const hello=add(hi,'div','','scHello')
+      add(hello,'h1',greeting())
+      Object.assign(add(hello,'img','','scAvatar'),{src:'/photos/atlas-heart.webp',alt:'',width:120,height:112})
       add(hi,'p',news+(soon?'. Your next deadline '+(soon.days===0?'is today':soon.days===1?'is tomorrow':'is in '+soon.days+' days')+'.':'.'),'scLead')
       agent(hi,today)
       const brief=add(hero,'div','','scBrief')
