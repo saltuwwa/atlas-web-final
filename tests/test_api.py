@@ -114,3 +114,13 @@ def test_move_card(listing):
     assert move("todo",required[1:])==200
     row=view(h,path)
     assert not row["started"] and not any(d["done"] for d in row["documents"])
+
+def test_database_url(monkeypatch):
+    from db.models import database_url,connect_args
+    monkeypatch.delenv("DATABASE_URL")
+    monkeypatch.setenv("POSTGRES_URL","postgres://u:p%40ss@pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x")
+    url=database_url()
+    assert url=="postgresql+psycopg://u:p%40ss@pooler.supabase.com:6543/postgres?sslmode=require"
+    assert connect_args(url)=={"prepare_threshold":None}
+    monkeypatch.setenv("DATABASE_URL","postgresql://u@db.example.com:5432/folio?pgbouncer=true")
+    assert database_url()=="postgresql+psycopg://u@db.example.com:5432/folio" and connect_args(database_url())=={}
