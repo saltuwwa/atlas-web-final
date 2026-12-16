@@ -270,3 +270,7 @@
  .scAnswer .scSteps2{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){.scBrief{animation:none}}
+
+#workspace .scResult em.scShut{background:#fbe9e6;color:#b3301f}
+[data-theme=dark] #workspace .scResult em.scShut{background:#3a1d1a;color:#ff9b8c}
+.scResult.shut>summary{opacity:.62}

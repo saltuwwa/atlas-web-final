@@ -352,12 +352,20 @@ def dismiss_optional(aid:int,uid=ME,db=DB):
     save_settings(db,uid,dismissed_tasks=sorted(dismissed))
 
 
+def live(f):
+    """A recommendation only while the official page has not closed it."""
+    return f.get("status") not in ("closed", "expired") and str(f["deadline"])[:10] >= now().date().isoformat()
+
+
 @router.get("/today")
 @router.get("/scout/brief")
 def today(uid=ME, db=DB):
     ctx = build(db, uid, "brief")
     person = ctx["student"]
-    pending = [f for f in findings(uid, db) if f["unread"] and not f["ignored"]]
+    pending = [
+        f for f in findings(uid, db)
+        if f["unread"] and not f["ignored"] and live(f)
+    ]
     pending.sort(key=lambda f: (not f["change"], -len(f["why"]), f["deadline"]))
     seen = {}
     for finding in pending:
