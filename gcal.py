@@ -31,7 +31,7 @@ transport=None  # tests replace this with httpx.MockTransport
 class Lost(Exception):
     """Google no longer accepts the stored refresh token."""
 
-class Keys(BaseModel):
+class Keys(BaseModel,extra="forbid"):
     keys:list[str]=Field(min_length=1,max_length=25)
 
 def credentials():

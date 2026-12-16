@@ -691,7 +691,10 @@ let landed={}
 const arrival=new URLSearchParams(location.hash.slice(1))
 if(['token','calendar','google_error'].some(k=>arrival.has(k))){
   history.replaceState(null,'',location.pathname+location.search)
-  if(arrival.get('token'))token=sessionStorage.token=arrival.get('token')
+  // A token is accepted only in the tab that started Google sign-in, so a crafted link cannot sign her into another account.
+  const started=sessionStorage.getItem('atlas.googleLogin')
+  sessionStorage.removeItem('atlas.googleLogin')
+  if(arrival.get('token')&&started)token=sessionStorage.token=arrival.get('token')
   if(arrival.get('calendar')==='connected'){tab='Calendar';landed={connected:true}}
   const failure=arrival.get('google_error')
   if(failure){
@@ -701,4 +704,5 @@ if(['token','calendar','google_error'].some(k=>arrival.has(k))){
   }
 }
 fetch('/api/config').then(r=>r.json()).then(c=>{$('#google').hidden=!c.google}).catch(()=>{})
+$('#google a').onclick=()=>sessionStorage.setItem('atlas.googleLogin','1')
 if(token)run(()=>{}).then(autoSync)

@@ -271,6 +271,7 @@ def test_google_add_and_remove(plan):
     assert client.delete("/api/calendar/google/"+task,headers=stranger).status_code==404
     assert push(h,["d-0"]).status_code==404 and push(h,[]).status_code==422
     assert push(h,[f"d-{n}" for n in range(26)]).status_code==422
+    assert client.post("/api/calendar/google",headers=h,json=dict(keys=[deadline],extra=1)).status_code==422
     # When Google is unreachable nothing is recorded as added.
     google.down=True
     assert push(h,[deadline]).json()==dict(added=[],failed=[deadline])
