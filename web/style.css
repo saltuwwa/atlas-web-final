@@ -175,8 +175,8 @@ article img{aspect-ratio:2.45}
 #intro .passTop,#slideNum{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}
 .pitch h1{font-size:clamp(64px,min(8.4vw,13vh),152px);line-height:.94;letter-spacing:-.062em;margin:0;font-weight:600}
 .pitch p{font-size:clamp(16px,1.36vw,22px);max-width:23em;margin:24px 0 28px;line-height:1.5;color:#f0f4ff}
-#intro .pitch button,#intro #guide button{background:var(--lime);color:#101e34;padding:15px 26px;font-size:16px;transition:transform .14s,background .18s}
-#intro .pitch button:hover,#intro #guide button:hover{background:white}
+#intro .pitch button,#intro #guide [data-entry]{background:var(--lime);color:#101e34;padding:15px 26px;font-size:16px;transition:transform .14s,background .18s}
+#intro .pitch button:hover,#intro #guide [data-entry]:hover{background:white}
 #intro button:active{transform:scale(.96)}
 #intro .sceneNav>div:first-child button{border-color:transparent;background:transparent;font-size:26px;transition:background .18s,transform .14s}
 #intro .sceneNav>div:first-child button:hover{background:#ffffff30;color:white}
@@ -216,15 +216,29 @@ article img{aspect-ratio:2.45}
 .tiles small{display:block;margin:18px 0 8px;color:#515b74;font-size:14px}
 .tiles h3 span{color:var(--blue)}
 #programs p{color:#596277;margin:26px 0 0;font-size:14px}
-#guide{background:#101e34;color:white;display:grid;grid-template-columns:1fr minmax(310px,355px);gap:7vw;align-items:center}
-#guide .tiles{display:block}
-#guide .tiles>div{display:grid;grid-template-columns:44px 1fr;align-items:baseline}
-#guide .tiles p{grid-column:2;margin:4px 0 22px}
-#guide h3{margin:0}
-#guide b{color:var(--lime)}
-#guide .tiles>div{border-top:1px solid #ffffff50;padding-top:20px}
+#guide{background:#101e34;color:white;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:6vw;align-items:center}
+.how{margin:34px 0 34px}
+.how [role=tab]{all:unset;box-sizing:border-box;position:relative;display:grid;gap:4px;width:100%;padding:18px 0 20px;border-top:1px solid #ffffff30;cursor:pointer;opacity:.5;transition:opacity .3s var(--ease)}
+.how [aria-selected=true]{opacity:1}
+@media(hover:hover){.how [role=tab]:hover{opacity:1}}
+.how [role=tab]:focus-visible{outline:3px solid var(--lime);outline-offset:4px;border-radius:2px}
+.how b{font-size:clamp(22px,2vw,30px);letter-spacing:-.04em;line-height:1.1;transition:color .3s}
+.how [aria-selected=true] b{color:var(--lime)}
+#intro .how span{margin:0;color:#cdd6e4;font-size:16px}
+.how i{position:absolute;left:0;right:0;top:-1px;height:2px;background:var(--lime);transform:scaleX(0);transform-origin:left}
+.how [aria-selected=true] i{transform:scaleX(1)}
+#guide.auto .how [aria-selected=true] i{animation:howFill 6s linear forwards}
+#guide.auto:is(:hover,:focus-within,.idle) .how i{animation-play-state:paused}
+@keyframes howFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.howStage{position:relative;aspect-ratio:760/600;perspective:1400px}
+.howStage:before{content:"";position:absolute;inset:7% -4% -6% 8%;border-radius:10px;background:#2146e8;transform:rotate(3deg);opacity:.55}
+.howStage>[role=tabpanel]{position:absolute;inset:0;margin:0;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 30px 80px #040b18b0;opacity:0;transform:translateY(18px) rotateX(6deg) scale(.97);transition:opacity .5s var(--ease),transform .6s var(--ease);pointer-events:none}
+.howStage>.on{opacity:1;transform:none;pointer-events:auto}
+.howStage img{width:100%;height:100%;object-fit:contain;object-position:top center;background:#fff}
+.howStage .pass{width:auto;display:flex;flex-direction:column;background:#fffef8;padding-inline:clamp(24px,4vw,56px)}
+.howStage .pass .tear{margin:auto calc(-1*clamp(24px,4vw,56px)) 0;padding-inline:clamp(24px,4vw,56px)}
+@media(prefers-reduced-motion:reduce){.howStage>[role=tabpanel],.how [role=tab]{transition:none}.howStage>[role=tabpanel]{transform:none}}
 
-#guide p{margin:12px 0 30px;color:#cdd6e4;font-size:17px}
 #intro footer a:nth-child(2){margin-left:auto}
 #access{border-radius:16px;padding:38px 30px 20px}
 #dismiss{position:absolute;right:8px;top:6px;color:#111;background:none;font-size:24px;padding:0 9px}
@@ -256,8 +270,10 @@ article img{aspect-ratio:2.45}
 .sceneNav,#intro footer{font-size:13px}
 .pitch p{text-shadow:0 1px 6px #04162a}
 #campus{line-height:1.25;text-wrap:balance}
-#guide p{margin-bottom:0}
 #guide{grid-template-columns:1fr;gap:38px}
+.how{margin:22px 0 26px}
+.howStage{aspect-ratio:auto;height:min(118vw,520px)}
+.howStage:before{inset:5% -2% -4% 4%}
 .pass h2{font-size:25px;max-width:none}
 }
 @media(max-width:370px){

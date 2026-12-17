@@ -209,6 +209,33 @@ function updateDemo(){
 }
 demoBoxes.forEach(box=>box.onchange=updateDemo)
 updateDemo()
+// How it works: each feature shows its real screen; the lime line shows when the next one comes.
+const guide=$('#guide'), howTabs=[...guide.querySelectorAll('[role=tab]')]
+function showHow(i,chosen=false){
+  howTabs.forEach((tab,k)=>{
+    const on=k===i
+    tab.setAttribute('aria-selected',on)
+    tab.tabIndex=on?0:-1
+    const panel=$('#'+tab.getAttribute('aria-controls'))
+    panel.classList.toggle('on',on)
+    panel.inert=!on
+  })
+  if(chosen)guide.classList.remove('auto')
+}
+howTabs.forEach((tab,i)=>{
+  tab.onclick=()=>showHow(i,true)
+  tab.onkeydown=e=>{
+    const step={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key]
+    if(!step)return
+    e.preventDefault()
+    const next=(i+step+howTabs.length)%howTabs.length
+    showHow(next,true)
+    howTabs[next].focus()
+  }
+  tab.querySelector('i').onanimationend=()=>{if(guide.classList.contains('auto'))showHow((i+1)%howTabs.length)}
+})
+if(!reduced.matches)guide.classList.add('auto')
+new IntersectionObserver(([entry])=>guide.classList.toggle('idle',!entry.isIntersecting),{threshold:.35}).observe(guide)
 document.addEventListener('visibilitychange',scheduleSlide)
 access.addEventListener('close',scheduleSlide)
 reduced.onchange=()=>{paused=reduced.matches;scheduleSlide()}
