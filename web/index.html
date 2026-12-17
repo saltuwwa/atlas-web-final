@@ -11,7 +11,7 @@ try {
 } catch {}
 </script>
 <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet"  href="/style.css?v=atlas8">
+<link rel="stylesheet"  href="/style.css?v=atlas10">
 <dialog id="access" aria-labelledby="accessTitle">
 <button id="dismiss" aria-label="Close">×</button><h2 id="accessTitle">Sign in</h2>
 <form id="auth">
@@ -36,12 +36,19 @@ try {
 <span id="slideNum">01 / 06</span><div id="timeline"></div>
 <span id="campus">Graduation day</span></div></div>
 <section id="programs"><h2>Featured scholarships</h2><div class="tiles"><a href="https://www.sydney.edu.au/scholarships/e/honours-scholarship.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/132.webp" alt=""><small>University of Sydney · Australia</small><h3>University of Sydney Honours Scholarship <span>↗</span></h3></a><a href="https://www.auckland.ac.nz/en/study/scholarships-and-awards/find-a-scholarship/the-jackson-family-foundation-scholarship-750-all.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/14.webp" alt=""><small>University of Auckland · New Zealand</small><h3>The Jackson Family Foundation Scholarship <span>↗</span></h3></a><a href="https://www.sydney.edu.au/scholarships/d/the-william-cooper-and-nephews--scholarship.html" target="_blank" rel="noopener"><img loading="lazy" src="/photos/147.webp" alt=""><small>University of Sydney · Australia</small><h3>The William Cooper and Nephews&#x27; Scholarship <span>↗</span></h3></a></div><p>Check the university website for current dates and requirements.</p></section>
-<section id="guide"><div><h2>How it works</h2><div class="tiles">
-<div><b>01</b><h3>Discover programs</h3><p>Search by university or country and filter by deadline.</p></div>
-<div><b>02</b><h3>Build your shortlist</h3><p>Save scholarships to My plan and see your next deadline first.</p></div>
-<div><b>03</b><h3>Check your documents</h3><p>Tick off each required document to move your application to Ready.</p></div></div>
-<button data-entry="register">Start planning <span>→</span></button></div>
-<section class="pass" aria-label="Interactive checklist example">
+<section id="guide"><div><h2>How it works</h2><div class="how" role="tablist" aria-label="What Atlas does">
+<button type="button" role="tab" id="howTab1" aria-controls="how1" aria-selected="true"><b>Say what you want</b><span>One sentence. Atlas turns it into a search.</span><i></i></button>
+<button type="button" role="tab" id="howTab2" aria-controls="how2" aria-selected="false" tabindex="-1"><b>Facts checked live</b><span>Deadlines are re-read from the official page.</span><i></i></button>
+<button type="button" role="tab" id="howTab5" aria-controls="how5" aria-selected="false" tabindex="-1"><b>An agent on watch</b><span>Re-runs your search on its own, flags what changed.</span><i></i></button>
+<button type="button" role="tab" id="howTab3" aria-controls="how3" aria-selected="false" tabindex="-1"><b>Meet your professor</b><span>Who publishes on your topic, with a first email.</span><i></i></button>
+<button type="button" role="tab" id="howTab4" aria-controls="how4" aria-selected="false" tabindex="-1"><b>Tick it to Ready</b><span>Every document, one board, no missed deadline.</span><i></i></button></div>
+<button data-entry="register">Create my plan <span>→</span></button></div>
+<div class="howStage">
+<figure role="tabpanel" id="how1" aria-labelledby="howTab1" class="on"><img src="/photos/how-understood.webp" width="760" height="520" loading="lazy" alt="Atlas reads a goal: research programmes in computer vision in Japan or Switzerland, summer 2027, funded"></figure>
+<figure role="tabpanel" id="how2" aria-labelledby="howTab2" inert><img src="/photos/how-live-check.webp" width="663" height="567" loading="lazy" alt="Live check: 11 of 11 saved facts are still on the official UTokyo page"></figure>
+<figure role="tabpanel" id="how5" aria-labelledby="howTab5" class="watch" inert><img src="/photos/how-watch.webp" width="427" height="592" loading="lazy" alt="Atlas activity: a finished background check, step by step, with the next check already scheduled"></figure>
+<figure role="tabpanel" id="how3" aria-labelledby="howTab3" inert><img src="/photos/how-professors.webp" width="950" height="750" loading="lazy" alt="Marc Pollefeys at ETH Zurich with recent computer vision papers and a draft first email"></figure>
+<section class="pass" role="tabpanel" id="how4" aria-labelledby="howTab4" inert>
 <div class="passTop">Try the checklist</div>
 <h2>Future Engineers Grant</h2>
 <div class="progressText"><span id="demoStatus" aria-live="polite">In progress</span><span id="demoCount">2 / 3</span></div>
@@ -50,7 +57,7 @@ try {
 <label><input type="checkbox" checked><span>Project outline</span></label>
 <label><input type="checkbox"><span>Personal statement</span></label>
 <div class="tear"><span id="demoHint">Tick the last item to finish</span></div>
-</section></section>
+</section></div></section>
 <footer><a href="#intro" class="logo">atlas.</a><a href="/photos/credits.html">Credits</a><a href="/privacy.html">Privacy</a><a href="#intro">Back to top ↑</a></footer>
 </section>
 <section hidden id="board"><div class="bar"><h1 id="heading"></h1><span id="summary"></span><div id="actions"></div></div>
@@ -69,8 +76,8 @@ try {
 <button>Save opportunity</button> <button type="button" class="light" id="cancel">Cancel</button></form>
 <div id="cards"></div></section>
 <section id="workspace" hidden></section>
-<link rel="stylesheet" href="/scout.css?v=atlas8">
+<link rel="stylesheet" href="/scout.css?v=atlas10">
 <div id="booting" class="scSkeleton" aria-busy="true" aria-label="Loading your plan"><span></span><span></span><span></span><span></span></div>
-<link rel="stylesheet" href="/calendar.css?v=atlas8">
+<link rel="stylesheet" href="/calendar.css?v=atlas10">
 <div role="status" id="notice"></div>
-</main><script type="module" src="/app.js?v=atlas8"></script></html>
+</main><script type="module" src="/app.js?v=atlas10"></script></html>

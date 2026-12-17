@@ -249,6 +249,33 @@ function updateDemo(){
 }
 demoBoxes.forEach(box=>box.onchange=updateDemo)
 updateDemo()
+// How it works: each feature shows its real screen; the lime line shows when the next one comes.
+const guide=$('#guide'), howTabs=[...guide.querySelectorAll('[role=tab]')]
+function showHow(i,chosen=false){
+  howTabs.forEach((tab,k)=>{
+    const on=k===i
+    tab.setAttribute('aria-selected',on)
+    tab.tabIndex=on?0:-1
+    const panel=$('#'+tab.getAttribute('aria-controls'))
+    panel.classList.toggle('on',on)
+    panel.inert=!on
+  })
+  if(chosen)guide.classList.remove('auto')
+}
+howTabs.forEach((tab,i)=>{
+  tab.onclick=()=>showHow(i,true)
+  tab.onkeydown=e=>{
+    const step={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key]
+    if(!step)return
+    e.preventDefault()
+    const next=(i+step+howTabs.length)%howTabs.length
+    showHow(next,true)
+    howTabs[next].focus()
+  }
+  tab.querySelector('i').onanimationend=()=>{if(guide.classList.contains('auto'))showHow((i+1)%howTabs.length)}
+})
+if(!reduced.matches)guide.classList.add('auto')
+new IntersectionObserver(([entry])=>guide.classList.toggle('idle',!entry.isIntersecting),{threshold:.35}).observe(guide)
 document.addEventListener('visibilitychange',scheduleSlide)
 access.addEventListener('close',scheduleSlide)
 reduced.onchange=()=>{paused=reduced.matches;scheduleSlide()}
@@ -349,7 +376,10 @@ function image(parent,o){
   cover.style.setProperty('--x2',(h>>13)%100+'%')
   cover.style.setProperty('--y2',(h>>19)%100+'%')
   cover.style.setProperty('--gap',7+(h>>3)%5+'px')
-  add(cover,'b',shortName(o.university))
+  const name=shortName(o.university)
+  // The longest word must fit on one line, so it sets the font size instead of breaking.
+  cover.style.setProperty('--len',Math.max(6,...name.split(/\s+/).map(w=>w.length)))
+  add(cover,'b',name)
   add(cover,'span',o.country||'International')
   if(o.deadline&&!Number.isNaN(date(o).getTime()))
     add(cover,'time',date(o).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}))
@@ -537,7 +567,8 @@ function render(){
   if(access.open)access.close()
   $('#board').hidden=false
   const account=$('#account'),nav=$('nav'),actions=$('#actions'),admin=data.role==='coordinator'
-  account.textContent=data.username
+  account.textContent=data.name||data.username
+  account.title=data.username
   button(account,'Password',passwordDialog,true)
   button(account,'Sign out',logout,true)
   nav.replaceChildren()
