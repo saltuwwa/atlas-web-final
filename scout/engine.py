@@ -220,7 +220,11 @@ def research(db, run_id):
         return
 
     # IDENTIFY_INFORMATION_GAPS
-    ws.saved = set(db.scalars(select(Application.opportunity).filter_by(student=uid)))
+    ws.saved = set(
+        db.scalars(
+            select(Application.opportunity).filter_by(student=uid, withdrawn_at=None)
+        )
+    )
     ws.previous = {
         f.opportunity: f for f in db.scalars(select(Finding).filter_by(mission=mission.id))
     }
