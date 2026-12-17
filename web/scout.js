@@ -583,7 +583,7 @@ export async function workspace({api,add,tab,data,cover,go,refresh}){
     const h=new Date().getHours()
     const hello={Russian:['Доброе утро','Добрый день','Добрый вечер'],Kazakh:['Қайырлы таң','Қайырлы күн','Қайырлы кеш'],
       English:['Good morning','Good afternoon','Good evening']}[profile.language]||['Good morning','Good afternoon','Good evening']
-    return hello[h<12?0:h<18?1:2]+', '+data.username
+    return hello[h<12?0:h<18?1:2]+', '+((data.name||'').split(' ')[0]||data.username)
   }
 
   try{

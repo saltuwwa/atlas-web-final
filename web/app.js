@@ -336,7 +336,10 @@ function image(parent,o){
   cover.style.setProperty('--x2',(h>>13)%100+'%')
   cover.style.setProperty('--y2',(h>>19)%100+'%')
   cover.style.setProperty('--gap',7+(h>>3)%5+'px')
-  add(cover,'b',shortName(o.university))
+  const name=shortName(o.university)
+  // The longest word must fit on one line, so it sets the font size instead of breaking.
+  cover.style.setProperty('--len',Math.max(6,...name.split(/\s+/).map(w=>w.length)))
+  add(cover,'b',name)
   add(cover,'span',o.country||'International')
   if(o.deadline&&!Number.isNaN(date(o).getTime()))
     add(cover,'time',date(o).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}))
@@ -524,7 +527,8 @@ function render(){
   if(access.open)access.close()
   $('#board').hidden=false
   const account=$('#account'),nav=$('nav'),actions=$('#actions'),admin=data.role==='coordinator'
-  account.textContent=data.username
+  account.textContent=data.name||data.username
+  account.title=data.username
   button(account,'Sign out',logout,true)
   nav.replaceChildren()
   if(admin && tab==='Today')tab='Discover'
