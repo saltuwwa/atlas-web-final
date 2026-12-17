@@ -524,7 +524,8 @@ function render(){
   if(access.open)access.close()
   $('#board').hidden=false
   const account=$('#account'),nav=$('nav'),actions=$('#actions'),admin=data.role==='coordinator'
-  account.textContent=data.username
+  account.textContent=data.name||data.username
+  account.title=data.username
   button(account,'Sign out',logout,true)
   nav.replaceChildren()
   if(admin && tab==='Today')tab='Discover'
