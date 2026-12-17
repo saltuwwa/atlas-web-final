@@ -16,7 +16,8 @@ def planner(user=ME,db=DB):
     # Load the student's applications with the catalogue, even for unsaved programs.
     catalogue = (select(Opportunity, Application)
                  .outerjoin(Application, (Application.opportunity == Opportunity.id)
-                            & (Application.student == user.id))
+                            & (Application.student == user.id)
+                            & Application.withdrawn_at.is_(None))
                  .order_by(Opportunity.deadline, Opportunity.id))
     rows = db.execute(catalogue).all()
     documents = defaultdict(list)
@@ -84,21 +85,31 @@ def save(oid:int,user=ME,db=DB):
     row=db.get(Opportunity,oid)
     if not row or (row.discovery or {}).get("archived"):
         raise HTTPException(404,"Opportunity unavailable")
+    old=db.scalar(select(Application).filter_by(student=user.id,opportunity=oid).with_for_update())
+    if old and old.withdrawn_at:
+        old.withdrawn_at=None  # saving again restores the withdrawn application and its checklist
+        commit(db)
+        return old.id
     app=Application(student=user.id,opportunity=oid)
     db.add(app)
-    commit(db)
+    commit(db)  # an active application already exists → UniqueConstraint → 409
     return app.id
 
-def personal(db,user,aid):
+def personal(db,user,aid,active=True):
     check(user,"student")
     app=db.scalar(select(Application).filter_by(id=aid,student=user.id).with_for_update())
     if not app:
         raise HTTPException(404,"Application unavailable")
+    if active and app.withdrawn_at:
+        raise HTTPException(409,"Application withdrawn. Save the program again to continue.")
     return app
 
 @router.delete("/applications/{aid}")
-def discard(aid:int,user=ME,db=DB):
-    db.delete(personal(db,user,aid))
+def withdraw(aid:int,user=ME,db=DB):
+    app=personal(db,user,aid,active=False)
+    if app.withdrawn_at:
+        raise HTTPException(409,"Application already withdrawn")
+    app.withdrawn_at=datetime.now(timezone.utc)  # soft delete: checklist rows stay
     commit(db)
 
 @router.put("/applications/{aid}/stage")

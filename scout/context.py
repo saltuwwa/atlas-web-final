@@ -97,7 +97,7 @@ def build(db, uid, task: Literal["research", "brief", "mentor", "plan"]):
             db.execute(
                 select(Application, Opportunity)
                 .join(Opportunity, Application.opportunity == Opportunity.id)
-                .where(Application.student == uid)
+                .where(Application.student == uid, Application.withdrawn_at.is_(None))
                 .order_by(Opportunity.deadline)
             )
         )

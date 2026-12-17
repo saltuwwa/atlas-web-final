@@ -13,7 +13,7 @@ Committed revisions in `db/migrations/versions/` are frozen; a hook blocks edits
 
 ## 1. Find the head
 
-Read `revision` and `down_revision` in every file under `db/migrations/versions/`. The head is the revision no other file names as its `down_revision` (at the time of writing: `name01`, after `001 → 002 → 003 → scout01 → google01`). There must be exactly one.
+Read `revision` and `down_revision` in every file under `db/migrations/versions/`. The head is the revision no other file names as its `down_revision` (at the time of writing: `auth01`, after `001 → 002 → 003 → scout01 → google01 → name01`). There must be exactly one.
 
 ## 2. Change the model first
 

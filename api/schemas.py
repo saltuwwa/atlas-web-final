@@ -25,6 +25,16 @@ class Listing(Input, str_strip_whitespace=True):
 class Change(Input):
     done: bool
 
+class PasswordChange(Input):
+    current: str = Field(min_length=1,max_length=128)
+    new: str = Field(min_length=8,max_length=128)
+
+    @model_validator(mode="after")
+    def differs(self):
+        if self.new == self.current:
+            raise ValueError("New password must differ from the current one")
+        return self
+
 from typing import Literal
 
 class BoardMove(Input):

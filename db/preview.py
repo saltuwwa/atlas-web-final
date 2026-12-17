@@ -17,6 +17,8 @@ def prepare_preview():
     with engine.begin() as conn:
         if "started" not in {c["name"] for c in inspect(conn).get_columns("applications")}:
             conn.exec_driver_sql("ALTER TABLE applications ADD COLUMN started BOOLEAN NOT NULL DEFAULT 0")
+        if "withdrawn_at" not in {c["name"] for c in inspect(conn).get_columns("applications")}:
+            conn.exec_driver_sql("ALTER TABLE applications ADD COLUMN withdrawn_at DATETIME")
         columns = {c["name"] for c in inspect(conn).get_columns("opportunities")}
         if "import_key" not in columns:
             conn.exec_driver_sql("ALTER TABLE opportunities ADD COLUMN import_key VARCHAR")
@@ -28,6 +30,8 @@ def prepare_preview():
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR")
         if "name" not in columns:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN name VARCHAR")
+        if "token_version" not in columns:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
         if "google_sub" not in columns:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN google_sub VARCHAR")
             conn.exec_driver_sql("CREATE UNIQUE INDEX uq_users_google_sub ON users(google_sub)")

@@ -267,8 +267,9 @@ erDiagram
 ```
 
 Уникальные ограничения из исходного задания сохранены: `UNIQUE(applications.student, opportunity)` — одна заявка на программу;
-`UNIQUE(checklist_items.opportunity, label)`. Миграции: `db/migrations/versions/initial.py → discovery.py → board.py → scout01_scout.py → google01_google.py → name01_name.py`.
+`UNIQUE(checklist_items.opportunity, label)`. Миграции: `db/migrations/versions/initial.py → discovery.py → board.py → scout01_scout.py → google01_google.py → name01_name.py → auth01_security.py`.
 `google01` добавляет `users.email`, `users.google_sub` (уникальный), таблицы `google_tokens` и `calendar_events`.
+`auth01` добавляет `users.token_version` (смена пароля отзывает старые токены), таблицу `login_attempts` (блокировка входа после 5 неудачных попыток) и `applications.withdrawn_at` (заявка отзывается без удаления, чеклист сохраняется).
 
 ---
 
